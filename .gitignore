@@ -1,0 +1,13 @@
+/PingPilot/
+/cs2-performance-review/
+.venv/
+__pycache__/
+.ruff_cache/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.env*
+*.log
+*.exe
+/local/
