@@ -37,7 +37,8 @@ def custom_process(key):
 
 def process(key):
     _, pid, stamp, name = key.split(":")
-    if name.lower() not in {a.lower() for a in (*APPS, "cs2.exe")}:
+    allowed = PAUSABLE if key.startswith("Askı:") else (*APPS, "cs2.exe")
+    if name.lower() not in {a.lower() for a in allowed}:
         raise ValueError("Bilinmeyen uygulama")
     p = psutil.Process(int(pid))
     if p.create_time() != float(stamp) or p.name() != name:

@@ -58,6 +58,7 @@ class Session:
             emit(kind, data)
 
         self.emit = dispatch
+        self.resume_requested = threading.Event()
         self.cancel = threading.Event()
         self.accept = threading.Event()
         self.j = Journal(folder)
@@ -139,6 +140,7 @@ class Session:
         names = {name.lower() for name in self.p["background"]}
         custom = {path_id(x) for x in self.p["custom"]}
         custom_names = {os.path.basename(x).lower() for x in self.p["custom"]}
+        custom_names.difference_update(n.lower() for n in self.p["pause"])
         if names or custom:
             for proc in psutil.process_iter(["name"]):
                 name = (proc.info["name"] or "").lower()
@@ -165,6 +167,15 @@ class Session:
                             )
                     except psutil.Error:
                         continue
+        for name in self.p["services"]:
+            self.check()
+            try:
+                if psutil.win_service_get(name).status() == "running":
+                    self.optional("Hizmet:" + name, 1)
+            except psutil.Error as exc:
+                self.log(str(exc))
+
+    def pause_apps(self):
         paused = {name.lower() for name in self.p["pause"]}
         if paused:
             for proc in psutil.process_iter(["name"]):
@@ -178,13 +189,20 @@ class Session:
                             self.optional(process_key("Askı", proc), True)
                     except psutil.Error as exc:
                         self.log(f"Askıya alma atlandı · {exc}")
-        for name in self.p["services"]:
-            self.check()
-            try:
-                if psutil.win_service_get(name).status() == "running":
-                    self.optional("Hizmet:" + name, 1)
-            except psutil.Error as exc:
-                self.log(str(exc))
+        self.emit("paused", any(k.startswith("Askı:") for k in self.j.entries))
+
+    def resume_apps(self):
+        self.resume_requested.clear()
+        for key in reversed(list(self.j.entries)):
+            if key.startswith("Askı:"):
+                self.j.restore(self.log, only=key)
+        remaining = any(k.startswith("Askı:") for k in self.j.entries)
+        self.emit("paused", remaining)
+        self.log(
+            "Bazı uygulamalar için yeniden deneyin."
+            if remaining
+            else "Askıdaki uygulamalar devam ediyor."
+        )
 
     def cpu(self, proc):
         disabled = set(self.p["excluded"])
@@ -258,6 +276,8 @@ class Session:
         mode_focus = not attached and p["screen"] and p["focus_mode"]
         state = None
         while True:
+            if self.resume_requested.is_set():
+                self.resume_apps()
             proc = win.game()
             now = time.monotonic()
             if proc is None:
@@ -272,6 +292,8 @@ class Session:
                 try:
                     ident = (proc.pid, proc.create_time())
                     if state != ident:
+                        if not self.active and not attached and p["pause"]:
+                            self.pause_apps()
                         self.active = True
                         self.emit("active", p["tray"])
                         state = ident

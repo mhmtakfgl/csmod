@@ -1,4 +1,4 @@
-# CSMod 1.10.0 kullanım kılavuzu
+# CSMod 1.10.1 kullanım kılavuzu
 
 Windows 10 veya 11 x64 üzerinde Steam ile CS2 oynuyorsanız [CSMod.exe dosyasını indirin](https://github.com/mhmtakfgl/csmod/releases/latest/download/CSMod.exe) ve çalıştırın. ZIP paketini indirdiyseniz önce arşivi çıkarın.
 
@@ -79,7 +79,13 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 ### Uygulamalar
 
-[![EXE ekle düğmesi ve önceliği düşürülebilen uygulamalar](docs/images/uygulamalar.png)](docs/images/uygulamalar.png)
+[![Çalışan uygulamalar, CPU ve bellek kullanımı ile işlem düğmeleri](docs/images/uygulamalar.png)](docs/images/uygulamalar.png)
+
+*Görseldeki uygulama listesi ve kullanım değerleri örnektir.*
+
+Çalışan uygulama listesinden bir satır seçin. **Önceliği düşür** veya **Askıya al** ile oyun sırasındaki işlemi belirleyip **Kaydet** düğmesine basın. Aynı uygulama için bu iki seçenek birbirini kapatır. **Seçimi kaldır** ikisini de temizler.
+
+**Şimdi kapat** onayınızla uygulamanın açık pencerelerine normal kapatma isteği gönderir. Uygulama kaydetme onayı isteyebilir veya tepsiye küçülebilir. CSMod işlemi zorla sonlandırmaz ve oyun sonunda tekrar açmaz.
 
 Açık uygulamaların bellek ve işlemci kullanımını inceleyin. CPU yüzdesi bir saniyelik ölçümü tüm mantıksal işlemcilere göre gösterir. **EXE ekle** ile tam dosya yolunu seçin. CSMod eşleşen uygulamaları açık tutar ve normal veya normal üstü önceliklerini geçici olarak düşürür.
 
@@ -87,7 +93,7 @@ Açık uygulamaların bellek ve işlemci kullanımını inceleyin. CPU yüzdesi 
 
 [![Oyun boyunca duraklatılabilecek uygulamalar](docs/images/askiya-alma.png)](docs/images/askiya-alma.png)
 
-Aynı uygulama için öncelik düşürme veya askıya almadan birini seçin. Askıya alma, CSMod ile başlatma anında açık olan seçili işlemleri duraklatır. Oyun bitince veya başlatma iptal edilince işlemler devam eder.
+Aynı uygulama için öncelik düşürme veya askıya almadan birini seçin. Askıya alma, CSMod ile başlatılan CS2 algılandığında açık olan seçili işlemleri duraklatır. Oyun bitince işlemler devam eder. Daha erken devam etmek için sistem tepsisindeki CSMod simgesine sağ tıklayıp **Askıdaki uygulamaları devam ettir** seçeneğini kullanın. Bu işlem yalnızca CSMod’un bu oturumda duraklattığı işlemleri kapsar.
 
 **Askıya alma belleği boşaltmaz.** Görüşmeler kopabilir, indirmeler zaman aşımına uğrayabilir. Dosya yazan veya güncellenen uygulamaları duraklatmayın.
 

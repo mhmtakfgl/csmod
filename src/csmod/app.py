@@ -68,6 +68,10 @@ class App(QWidget, Views):
         self.tray.setToolTip("CSMod")
         menu = QMenu(self)
         menu.addAction("CSMod’u aç", self.reveal)
+        self.resume_action = menu.addAction(
+            "Askıdaki uygulamaları devam ettir", self.resume_apps
+        )
+        self.resume_action.setEnabled(False)
         menu.addAction("Çıkış", self.close)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(
@@ -157,6 +161,7 @@ class App(QWidget, Views):
         if self.loading:
             return
         p = self.values()
+        self.sync_running()
         self.dirty = p != self.db.items[self.db.active]
         self.saved.setEnabled(self.dirty)
         self.saved.setText("  Kaydet" if self.dirty else "  Kayıtlı")
@@ -499,6 +504,11 @@ class App(QWidget, Views):
             lambda f: self.event_received.emit("done", f.exception())
         )
 
+    def resume_apps(self):
+        if self.job:
+            self.resume_action.setEnabled(False)
+            self.job.resume_requested.set()
+
     def cancel(self):
         if self.job:
             self.job.cancel.set()
@@ -537,6 +547,9 @@ class App(QWidget, Views):
         if kind == "rows":
             self.readings()
             return
+        if kind == "paused":
+            self.resume_action.setEnabled(bool(data))
+            return
         if kind == "active":
             self.stop.hide()
             self.status.setText(
@@ -573,6 +586,7 @@ class App(QWidget, Views):
                     self.page(0)
             if self.job.active and not self.isVisible():
                 self.reveal()
+            self.resume_action.setEnabled(False)
             self.job = None
             self.stop.hide()
             self.profiles.setEnabled(True)

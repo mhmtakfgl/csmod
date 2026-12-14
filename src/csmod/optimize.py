@@ -42,7 +42,7 @@ OPTIONS = {
     ),
     "background": (
         "Arka plan yükünü azalt",
-        "Oyun başlatıcıları ve Windows araçlarının önceliğini düşürür. Ek uygulama kapatmaz.",
+        "Profildeki askıya alma, öncelik ve hizmet ayarlarını uygular. İndirmeler kesilebilir.",
     ),
     "color": (
         "NVIDIA renklerini uygula",
@@ -110,7 +110,7 @@ def configure(app, profile, edit=False):
         box.addWidget(w)
 
     note(
-        "Önerilen seçimler hazır. Oyun kapandığında oturum ayarları geri alınır. FPS testi yapılmaz."
+        "Seçimler kaydedilir. Oyun kapanınca geçici ayarlar geri alınır. FPS testi yapılmaz."
     )
     controls = {}
     for key, (title, tip) in OPTIONS.items():
@@ -129,7 +129,7 @@ def configure(app, profile, edit=False):
         extra.append("Hizmetler · " + ", ".join(profile["services"]))
     if extra:
         note("İlgili seçenek açıldığında · " + " / ".join(extra))
-    remember = QCheckBox("Seçimlerimi hatırla ve sonraki sefer doğrudan başlat")
+    remember = QCheckBox("Sonraki başlatmada bu onayı atla (ayarlar değişirse tekrar sor)")
     remember.setChecked(accepted or not path.exists())
     box.addWidget(remember)
     row = layout()

@@ -4,9 +4,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from csmod import windows as win
 from csmod.app import STYLE, App
@@ -147,6 +147,56 @@ class DesktopTests(unittest.TestCase):
                 self.ui.power_choice.currentText(), self.ui.summary(self.ui.values())
             )
             self.ui.power_choice.setCurrentIndex(0)
+
+    def fake_running(self, name="brave.exe"):
+        proc = Mock()
+        proc.memory_info.return_value.rss = 1000000
+        proc.cpu_percent.return_value = 1
+        self.ui.sampled = [(proc, name)]
+        self.ui.previous_app = None
+        self.ui.app_usage()
+        return proc
+
+    def test_running_roundtrip(self):
+        self.fake_running()
+        self.ui.lower_btn.click()
+        self.assertEqual(self.ui.values()["background"], ["brave.exe"])
+        self.ui.pause_btn.click()
+        self.assertTrue(self.ui.save())
+        self.assertIn("Askıya al", self.ui.app_stats.currentItem().text())
+        other = App(self.root)
+        try:
+            self.assertFalse(other.dirty)
+            self.assertEqual(other.values()["pause"], ["brave.exe"])
+            self.assertEqual(other.values()["background"], [])
+        finally:
+            other.close()
+        self.ui.clear_btn.click()
+        self.assertTrue(self.ui.save())
+        self.assertEqual(self.ui.values()["pause"], [])
+
+    def test_close_selection(self):
+        proc = self.fake_running()
+        with (
+            patch.object(win, "request_close", return_value=1) as close,
+            patch.object(
+                QMessageBox, "question", side_effect=[QMessageBox.No, QMessageBox.Yes]
+            ),
+        ):
+            self.ui.close_btn.click()
+            close.assert_not_called()
+            self.ui.close_btn.click()
+            close.assert_called_once_with([proc], "brave.exe")
+        self.assertFalse(self.ui.dirty)
+        self.assertEqual(win.request_close([proc], "ts3client_win64.exe"), 0)
+
+    def test_running_supported_actions(self):
+        self.fake_running("OneDrive.exe")
+        self.assertFalse(self.ui.pause_btn.isEnabled())
+        self.assertTrue(self.ui.lower_btn.isEnabled())
+        self.fake_running("webwallpaper64.exe")
+        self.assertTrue(self.ui.pause_btn.isEnabled())
+        self.assertFalse(self.ui.lower_btn.isEnabled())
 
     def test_pause_priority(self):
         self.ui.lists["background"]["Discord.exe"].setChecked(True)

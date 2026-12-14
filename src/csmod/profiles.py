@@ -32,6 +32,17 @@ APPS = (
     "Telegram.exe",
 )
 PAUSABLE = (
+    "brave.exe",
+    "chrome.exe",
+    "firefox.exe",
+    "opera.exe",
+    "msedge.exe",
+    "wallpaper64.exe",
+    "webwallpaper64.exe",
+    "WhatsApp.Root.exe",
+    "SpotifyLauncher.exe",
+    "EADesktop.exe",
+    "UbisoftConnect.exe",
     "Spotify.exe",
     "EpicGamesLauncher.exe",
     "Battle.net.exe",

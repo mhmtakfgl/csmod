@@ -39,7 +39,15 @@ class ProfileTests(unittest.TestCase):
         old = DEFAULT.copy()
         del old["pause"]
         self.assertEqual(upgrade({"items": {"old": old}})["items"]["old"], DEFAULT)
-        for name in ("cs2.exe", "explorer.exe", "OneDrive.exe"):
+        for name in (
+            "cs2.exe",
+            "explorer.exe",
+            "OneDrive.exe",
+            "ts3client_win64.exe",
+            "steam.exe",
+            "audiodg.exe",
+            "SteelSeriesGG.exe",
+        ):
             with self.assertRaises(ValueError):
                 self.db.save({**DEFAULT, "pause": [name]})
 

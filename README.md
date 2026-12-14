@@ -22,6 +22,14 @@ CSMod ile maçtan önce bölge gecikmelerini ölçebilir, ekran ve güç tercihl
 
 > Oyun kapanınca CSMod geçici değişiklikleri geri alır. Ağ kartı, Autoexec ve CS2 grafik ayarlarında ayrıca onayladığın değişiklikler kalıcıdır. WARP rota değişimi bağlantını kısa süre kesebilir. Rota testini maça girmeden önce yap.
 
+## Maç sırasında arka plan uygulamalarını yönet
+
+**Performans → Uygulamalar** bölümünde bir uygulama seç. **Önceliği düşür** veya **Askıya al** seçeneğini kaydet. Askıya alınan uygulamalar oyun bitince devam eder. Daha erken devam ettirmek için sistem tepsisindeki CSMod simgesine sağ tıkla ve **Askıdaki uygulamaları devam ettir** seçeneğini kullan.
+
+[![Çalışan uygulamalar ve oyun için seçilebilen işlemler](docs/images/uygulamalar.png)](KILAVUZ.md#uygulamalar)
+
+*Uygulama listesi ve kaynak kullanımı örnektir.* **Şimdi kapat** onayınla hemen kapatma isteği gönderir. CSMod kapatılan uygulamayı oyun sonunda yeniden açmaz.
+
 ## Hangi ayar işine yarıyor?
 
 | Ağ ve rota | Raporlar |

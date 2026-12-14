@@ -55,6 +55,14 @@ QWidget { background: #111218; color:#eaf1fb; font: 14px 'Segoe UI'; }
 QFrame#side {background:#0c0d13;border-right:1px solid #272f39}
 QFrame#panel {background:transparent;border:0;border-top:1px solid #313944}
 QLabel,QCheckBox {background:transparent;border:0}
+QCheckBox {spacing:8px}
+QCheckBox::indicator {width:16px;height:16px}
+QCheckBox::indicator:unchecked {border:1px solid #8995af;background:#1c2231;border-radius:3px}
+QCheckBox::indicator:unchecked:hover {border-color:#c3abff;background:#312547}
+QListWidget#running {border:1px solid #323d4c;background:#14161e;outline:none}
+QListWidget#running::item {padding:5px 9px;border-left:3px solid transparent}
+QListWidget#running::item:hover {background:#202333}
+QListWidget#running::item:selected {background:#302749;border-left:3px solid #bca8ff;color:white}
 QPushButton,QComboBox,QSpinBox,QLineEdit {background:#1d1f29; border:1px solid #323d4c; border-radius:3px; padding:5px 12px; font-weight:600; min-height:20px}
 QPushButton:hover,QComboBox:hover,QSpinBox:hover {background:#2b2d3b;border-color:#53657b}
 QPushButton:disabled,QComboBox:disabled,QSpinBox:disabled {color:#74869b;background:#191f27}

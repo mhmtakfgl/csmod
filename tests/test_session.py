@@ -32,6 +32,19 @@ class Sessions(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
 
+    def test_resume_only_paused(self):
+        s = Session(DEFAULT, Mock(), self.folder)
+        key = "Askı:1:2:brave.exe"
+        self.state[key] = False
+        s.j.set("WARP", True)
+        s.j.set(key, True)
+        s.resume_requested.set()
+        s.resume_apps()
+        self.assertFalse(s.resume_requested.is_set())
+        self.assertFalse(self.state[key])
+        self.assertTrue(self.state["WARP"])
+        self.assertEqual(list(s.j.entries), ["WARP"])
+
     def test_recovery(self):
         self.j.set("WARP", True)
         self.j.set("NVIDIA", 75)

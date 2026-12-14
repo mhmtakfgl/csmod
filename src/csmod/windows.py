@@ -30,6 +30,40 @@ def game():
     )
 
 
+def request_close(processes, name):
+    """Request a normal close only for visible windows from the sampled user processes."""
+    from csmod.profiles import APPS, PAUSABLE
+
+    if name.lower() not in {n.lower() for n in (*APPS, *PAUSABLE)}:
+        return 0
+    user = psutil.Process().username()
+    targets = {proc.pid: proc for proc in processes}
+    sent = []
+
+    def visit(hwnd, _):
+        try:
+            if not win32gui.IsWindowVisible(hwnd) or win32gui.GetWindow(
+                hwnd, con.GW_OWNER
+            ):
+                return
+            pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+            proc = targets.get(pid)
+            if (
+                proc
+                and proc.is_running()
+                and proc.name().lower() == name.lower()
+                and proc.username() == user
+                and win32gui.GetWindowText(hwnd)
+            ):
+                win32gui.PostMessage(hwnd, con.WM_CLOSE, 0, 0)
+                sent.append(hwnd)
+        except (psutil.Error, api.error, OSError):
+            return
+
+    win32gui.EnumWindows(visit, None)
+    return len(sent)
+
+
 def foreground(pid):
     hwnd = win32gui.GetForegroundWindow()
     return bool(hwnd and win32process.GetWindowThreadProcessId(hwnd)[1] == pid)

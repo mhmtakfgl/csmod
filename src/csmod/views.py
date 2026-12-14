@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QGridLayout,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -650,24 +652,43 @@ class Views(Analysis):
         self.cpu_timer = QTimer(self)
         self.cpu_timer.setSingleShot(True)
         self.cpu_timer.timeout.connect(self.app_usage)
-        self.app_stats = label("", 13, DIM)
-        self.app_stats.setTextFormat(Qt.PlainText)
-        self.app_stats.setWordWrap(True)
+        self.app_stats = QListWidget()
+        self.app_stats.setObjectName("running")
+        self.app_stats.setAccessibleName("Çalışan uygulamalar")
+        self.app_stats.setFixedHeight(122)
+        self.app_stats.currentRowChanged.connect(self.sync_running)
+        self.section.addWidget(self.app_stats)
         meter = layout()
-        meter.addWidget(self.app_stats, 1)
+        self.lower_btn = button(
+            "Önceliği düşür", lambda: self.choose_running("background")
+        )
+        self.pause_btn = button("Askıya al", lambda: self.choose_running("pause"))
+        self.clear_btn = button("Seçimi kaldır", lambda: self.choose_running(None))
+        self.close_btn = button("Şimdi kapat", self.close_running)
+        for b in (self.lower_btn, self.pause_btn, self.clear_btn, self.close_btn):
+            meter.addWidget(b)
+            b.setEnabled(False)
+        meter.addStretch()
         meter.addWidget(button("Yenile", self.refresh_apps))
         self.section.addLayout(meter)
+        self.section.addWidget(
+            label(
+                "Oyun için bir işlem seçip Kaydet’e basın. “Şimdi kapat” hemen uygulanır ve geri alınmaz.",
+                13,
+                DIM,
+            )
+        )
         for key, title, note, items in [
             (
                 "background",
                 "Arka plan önceliğini azalt",
-                "Seçilen uygulamalar açık kalır. Oyun bittiğinde önceki öncelikleri geri yüklenir.",
+                "Askıya alma seçildiğinde aynı uygulamanın öncelik anahtarı kapanır. Oyun bitince önceki öncelik geri yüklenir.",
                 APPS,
             ),
             (
                 "pause",
                 "Oyun boyunca askıya al",
-                "CSMod ile başlatınca ses ve indirmeler durabilir.\nBellek boşaltılmaz. Çıkışta otomatik devam eder.",
+                "CS2 açıldığında seçilen uygulamalar donar. İndirme ve görüşmeler kesilebilir.\nOyun çıkışında otomatik veya sistem tepsisinden elle devam ettirebilirsiniz.",
                 PAUSABLE,
             ),
             (
@@ -712,6 +733,11 @@ class Views(Analysis):
                     "XboxNetApiSvc": "Xbox ağı",
                     "MapsBroker": "Çevrimdışı haritalar",
                     "PhoneSvc": "Telefon hizmeti",
+                    "brave.exe": "Brave",
+                    "wallpaper64.exe": "Wallpaper Engine",
+                    "webwallpaper64.exe": "Wallpaper Engine · Web",
+                    "SpotifyLauncher.exe": "Spotify başlatıcısı",
+                    "WhatsApp.Root.exe": "WhatsApp",
                 }
                 text = label(captions.get(name, name.removesuffix(".exe")), 14)
                 text.setToolTip(name + " · " + note)
@@ -755,7 +781,7 @@ class Views(Analysis):
             os.path.normcase(self.custom_apps.itemData(i))
             for i in range(self.custom_apps.count())
         }
-        names = {n.lower() for n in APPS}
+        names = {n.lower(): n for n in (*APPS, *PAUSABLE)}
         custom = {os.path.basename(x) for x in paths}
         self.sampled = []
         user = psutil.Process().username()
@@ -769,10 +795,15 @@ class Views(Analysis):
                     continue
                 if proc.username() == user:
                     proc.cpu_percent()
-                    self.sampled.append((proc, name))
+                    self.sampled.append((proc, names.get(name.lower(), name)))
             except (psutil.Error, OSError):
                 continue
-        self.app_stats.setText("CPU kullanımı ölçülüyor…")
+        item = self.app_stats.currentItem()
+        self.previous_app = item.data(Qt.UserRole) if item else None
+        self.app_stats.clear()
+        waiting = QListWidgetItem("CPU kullanımı ölçülüyor…")
+        waiting.setFlags(Qt.NoItemFlags)
+        self.app_stats.addItem(waiting)
         self.cpu_timer.start(1000)
 
     def app_usage(self):
@@ -789,15 +820,83 @@ class Views(Analysis):
                 )
             except (psutil.Error, OSError):
                 continue
-        self.app_stats.setText(
-            "\n".join(
-                f"{name}  ·  CPU %{cpu:.1f}  ·  {memory / 1048576:.0f} MiB  ·  {count} işlem"
-                for name, (count, memory, cpu) in sorted(
-                    totals.items(), key=lambda x: -x[1][2]
-                )
+        self.app_stats.clear()
+        for name, (count, memory, cpu) in sorted(
+            totals.items(), key=lambda x: -x[1][2]
+        ):
+            row = QListWidgetItem()
+            row.setData(Qt.UserRole, name)
+            row.setData(
+                Qt.UserRole + 1,
+                f"{name}   ·   CPU %{cpu:.1f}   ·   {memory / 1048576:.0f} MiB   ·   {count} işlem",
             )
-            or "Listedeki uygulamalardan hiçbiri çalışmıyor."
+            self.app_stats.addItem(row)
+            if name == self.previous_app:
+                self.app_stats.setCurrentItem(row)
+        if not totals:
+            row = QListWidgetItem("Desteklenen uygulamalardan hiçbiri çalışmıyor.")
+            row.setFlags(Qt.NoItemFlags)
+            self.app_stats.addItem(row)
+        elif self.app_stats.currentRow() < 0:
+            self.app_stats.setCurrentRow(0)
+        self.sync_running()
+
+    def sync_running(self, *args):
+        selected = self.app_stats.currentItem()
+        name = selected.data(Qt.UserRole) if selected else None
+        for i in range(self.app_stats.count()):
+            row = self.app_stats.item(i)
+            n = row.data(Qt.UserRole)
+            if not n:
+                continue
+            mode = (
+                "Özel öncelik" if n not in APPS and n not in PAUSABLE else "Seçilmedi"
+            )
+            for key, title in (("background", "Düşük öncelik"), ("pause", "Askıya al")):
+                control = self.lists[key].get(n)
+                if control and control.isChecked():
+                    mode = title
+            row.setText(row.data(Qt.UserRole + 1) + "   ·   " + mode)
+        self.lower_btn.setEnabled(name in APPS)
+        self.pause_btn.setEnabled(name in PAUSABLE)
+        self.clear_btn.setEnabled(name in APPS or name in PAUSABLE)
+        self.close_btn.setEnabled(name in APPS or name in PAUSABLE)
+
+    def choose_running(self, key):
+        row = self.app_stats.currentItem()
+        if not row:
+            return
+        name = row.data(Qt.UserRole)
+        for group in ("pause", "background"):
+            control = self.lists[group].get(name)
+            if control:
+                control.setChecked(key == group)
+
+    def close_running(self):
+        row = self.app_stats.currentItem()
+        if not row:
+            return
+        name = row.data(Qt.UserRole)
+        targets = [p for p, n in self.sampled if n == name]
+        if (
+            not targets
+            or QMessageBox.question(
+                self,
+                "Uygulamayı kapat",
+                f"{name} için tüm açık pencerelere kapatma isteği gönderilsin mi? İndirmeler veya görüşmeler kesilebilir. Uygulama oyun sonunda yeniden açılmaz.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        count = win.request_close(targets, name)
+        self.status.setText(
+            f"{name} · {count} pencereye kapatma isteği gönderildi."
+            if count
+            else "Kapatılabilir pencere bulunamadı. İşlem zorla sonlandırılmadı."
         )
+        self.refresh_apps()
 
     def exclusive_app(self, checked, key, name):
         if checked and not self.loading and name in self.lists.get(key, {}):
