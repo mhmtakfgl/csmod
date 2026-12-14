@@ -1,4 +1,4 @@
-# CSMod 1.9.0 kullanım kılavuzu
+# CSMod 1.10.0 kullanım kılavuzu
 
 Windows 10 veya 11 x64 üzerinde Steam ile CS2 oynuyorsanız [CSMod.exe dosyasını indirin](https://github.com/mhmtakfgl/csmod/releases/latest/download/CSMod.exe) ve çalıştırın. ZIP paketini indirdiyseniz önce arşivi çıkarın.
 
@@ -164,7 +164,13 @@ Oturum özeti her zaman tutulur. İhtiyacınız olan ölçümleri ayrı ayrı a�
 
 [![GitHub deposunu ayarlama ve sürümü denetleme](docs/images/guncellemeler.png)](docs/images/guncellemeler.png)
 
-**Depoyu ayarla** alanına `mhmtakfgl/csmod` yazın. CSMod açılışta yeni sürümü bildirir. İndirme ve kurulum size aittir. Denetimi kapatmak için alanı boş bırakın.
+CSMod.exe açılışta varsayılan olarak `mhmtakfgl/csmod` deposundaki son kararlı sürümü denetler. **Güncellemeleri denetle** ile istediğiniz zaman yeniden kontrol edebilirsiniz.
+
+1. Yeni sürüm bildirildiğinde onaylayın veya daha sonra **Güncelle ve yeniden başlat** düğmesine basın. Önce CS2’yi kapatın ve bekleyen değişiklikleri kaydedin.
+2. CSMod, EXE’yi GitHub’dan indirir ve dosya boyutuyla SHA-256 değerini GitHub sürüm bilgileriyle karşılaştırır. Doğrulama başarısız olursa kurulum yapılmaz.
+3. Uygulama aynı klasörde yeniden açılır. Eski sürüm `.bak` uzantısıyla saklanır. Gerekirse CSMod’u kapatıp yedeği farklı bir adla `.exe` olarak yeniden adlandırın. Klasöre yazma izniniz yoksa **GitHub’da aç** üzerinden yeni EXE’yi elle indirin.
+
+**Depoyu ayarla** alanını boş kaydederek denetimi kapatabilirsiniz. Başka depolar yalnızca sürüm bildirimi sağlar. Önceden kapatılmış denetimi etkinleştirmek için `mhmtakfgl/csmod` yazın.
 
 ## Geçmiş
 

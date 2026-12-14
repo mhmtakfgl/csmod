@@ -84,7 +84,7 @@ class App(QWidget, Views):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(1800)
-        if self.repo:
+        if self.repo and getattr(sys, "frozen", False):
             QTimer.singleShot(
                 500, lambda: self.check_version(True) if self.repo else None
             )
@@ -509,6 +509,9 @@ class App(QWidget, Views):
         self.logs.appendPlainText(time.strftime("%H:%M:%S") + "   " + text)
 
     def receive(self, kind, data):
+        if kind == "update_download":
+            self.finish_update(data)
+            return
         if kind == "release":
             self.show_release(data)
             return
@@ -606,6 +609,10 @@ class App(QWidget, Views):
                 self.status.setText(data)
 
     def closeEvent(self, e):
+        if self.updating:
+            e.ignore()
+            self.status.setText("Güncelleme indirilirken lütfen bekleyin.")
+            return
         if self.job:
             e.ignore()
             if self.job.active and self.tray.isSystemTrayAvailable():
@@ -648,7 +655,7 @@ def main():
     app.setStyleSheet(STYLE)
     lock = QLockFile(str(ROOT / "app.lock"))
     lock.setStaleLockTime(0)
-    if not lock.tryLock(0):
+    if not lock.tryLock(15000 if sys.argv[1:] == ["--updated"] else 0):
         QMessageBox.information(
             None,
             "CSMod",

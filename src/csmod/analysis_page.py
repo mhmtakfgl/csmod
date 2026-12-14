@@ -1,5 +1,6 @@
 import csv
 import json
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QUrl
@@ -334,7 +335,9 @@ class Analysis:
 
     def setup_update(self):
         path = self.folder / "updates.json"
-        self.repo = ""
+        self.updating = False
+        self.release = None
+        self.repo = updates.OFFICIAL if not path.exists() else ""
         try:
             self.repo = updates.repository(
                 json.loads(path.read_text(encoding="utf8"))["repo"]
@@ -342,15 +345,29 @@ class Analysis:
         except (ValueError, KeyError, TypeError, AttributeError, OSError):
             pass
         self.group("Sürüm denetimi  /  " + updates.VERSION)
-        self.repo_label = label(self.repo or "GitHub deposu tanımlanmadı.", 13)
+        self.repo_label = label(self.repo or "Sürüm denetimi kapalı.", 13)
         self.section.addWidget(self.repo_label)
         row = layout()
-        row.addWidget(button("Depoyu ayarla", self.configure_repo))
+        self.repo_btn = button("Depoyu ayarla", self.configure_repo)
+        row.addWidget(self.repo_btn)
         self.check_btn = button("Güncellemeleri denetle", self.check_version)
         row.addWidget(self.check_btn)
         row.addWidget(button("GitHub’da aç", self.open_repo))
         row.addStretch()
         self.section.addLayout(row)
+
+        self.install_btn = button(
+            "Güncelle ve yeniden başlat", self.request_update, "primary"
+        )
+        self.section.addWidget(self.install_btn)
+        self.install_btn.hide()
+        hint = label(
+            "Açılışta sürümler denetlenir. Yalnızca mhmtakfgl/csmod sürümleri onayınızla indirilir ve SHA-256 ile doğrulanır. Denetimi kapatmak için depo alanını boş bırakın.",
+            13,
+            MINT,
+        )
+        hint.setWordWrap(True)
+        self.section.addWidget(hint)
 
     def configure_repo(self):
         repo, ok = QInputDialog.getText(
@@ -369,6 +386,8 @@ class Analysis:
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, "GitHub", str(exc))
             return
+        self.release = None
+        self.install_btn.hide()
         self.repo = name
         self.repo_label.setText(name or "Sürüm denetimi kapalı.")
 
@@ -385,6 +404,10 @@ class Analysis:
             self.configure_repo()
         if not self.repo:
             return
+        if not self.check_btn.isEnabled():
+            return
+        self.release = None
+        self.install_btn.hide()
         name = self.repo
         self.check_btn.setEnabled(False)
         task = self.pool.submit(updates.latest, name)
@@ -404,8 +427,94 @@ class Analysis:
             if not quiet:
                 QMessageBox.warning(self, "GitHub", str(result))
             return
-        tag, newer = result
-        text = f"Yeni sürüm var · {tag}" if newer else "Uygulama güncel"
+        if not result.newer:
+            self.repo_label.setText(name + " · Uygulama güncel")
+            return
+        text = f"Yeni sürüm var · {result.tag}"
         self.repo_label.setText(name + " · " + text)
-        if newer:
-            self.status.setText(text + " · Oturum bölümünden GitHub’da açabilirsiniz.")
+        if (
+            name != updates.OFFICIAL
+            or not result.digest
+            or not getattr(sys, "frozen", False)
+        ):
+            self.status.setText(text + " · GitHub’da açın.")
+            return
+        self.release = result
+        self.install_btn.show()
+        self.status.setText(text + " · Oturum → Güncellemeler")
+        if self.can_update():
+            self.request_update()
+
+    def can_update(self):
+        return not (
+            self.job
+            or self.running
+            or self.dirty
+            or self.graphics.dirty()
+            or (self.folder / "session.json").exists()
+            or QApplication.activeModalWidget()
+            or not self.download_btn.isEnabled()
+            or win.game()
+        )
+
+    def request_update(self):
+        release = self.release
+        if self.updating or not release:
+            return
+        if not self.can_update():
+            QMessageBox.information(
+                self,
+                "CSMod",
+                "Oyunu kapatın, işlemleri tamamlayın ve bekleyen değişiklikleri kaydedin.",
+            )
+            return
+        if (
+            QMessageBox.question(
+                self,
+                "CSMod güncellemesi",
+                f"{updates.VERSION} → {release.tag}\nGitHub’dan CSMod.exe ({release.size / 1048576:.1f} MiB) indirilsin ve CSMod yeniden başlatılsın mı?\nÖnceki sürüm aynı klasörde .bak olarak saklanır.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            != QMessageBox.Yes
+        ):
+            return
+        if not self.can_update():
+            return
+        self.updating = True
+        for btn in (self.check_btn, self.repo_btn, self.install_btn):
+            btn.setEnabled(False)
+        self.install_btn.setText("İndiriliyor ve doğrulanıyor…")
+        self.status.setText("CSMod güncellemesi indiriliyor…")
+        task = self.pool.submit(updates.download, release)
+        task.add_done_callback(
+            lambda f: self.event_received.emit(
+                "update_download", f.exception() or f.result()
+            )
+        )
+
+    def finish_update(self, result):
+        self.updating = False
+        for btn in (self.check_btn, self.repo_btn, self.install_btn):
+            btn.setEnabled(True)
+        self.install_btn.setText("Güncelle ve yeniden başlat")
+        if not self.can_update():
+            self.status.setText(
+                "Kurulum ertelendi · Oturum → Güncellemeler bölümünden tekrar deneyin."
+            )
+            return
+        if not isinstance(result, Exception):
+            try:
+                updates.install(self.release, result)
+            except (OSError, ValueError) as exc:
+                result = exc
+        if isinstance(result, Exception):
+            self.status.setText("Güncelleme kurulamadı.")
+            QMessageBox.warning(
+                self,
+                "CSMod",
+                f"{result}\nGitHub’da aç düğmesiyle elle indirebilirsiniz.",
+            )
+            return
+        self.close()
+        QApplication.quit()

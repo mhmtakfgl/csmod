@@ -15,22 +15,15 @@ folder = base / "dist" / version
 archive = folder / f"CSMod-{version}-win64.zip"
 with ZipFile(archive, "w", ZIP_DEFLATED) as z:
     z.write(folder / "CSMod.exe", "CSMod.exe")
-    for pattern in (
-        "README.md",
-        "KILAVUZ.md",
-        "docs/images/*.png",
-        "docs/licenses/*.txt",
-        "src/csmod/**/*.py",
-        "src/csmod/assets/csmod.ico",
-        "src/csmod/assets/arena.png",
-        "src/csmod/assets/csmod-logo.png",
-        "tests/test_*.py",
-        "pyproject.toml",
-        "package.ps1",
-        "release.py",
-    ):
-        for path in sorted(base.glob(pattern)):
-            z.write(path, path.relative_to(base).as_posix())
+    for name in (base / "distribution.txt").read_text(encoding="utf8").splitlines():
+        path = base / name
+        if (
+            path.resolve() != path
+            or not path.is_relative_to(base)
+            or not path.is_file()
+        ):
+            raise ValueError(f"Unexpected distribution path: {name}")
+        z.write(path, name)
     for package in ("psutil", "pywin32", "PyInstaller"):
         dist = distribution(package)
         for path in dist.files or []:

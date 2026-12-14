@@ -37,7 +37,7 @@ Sonuçlar donanıma ve bağlantıya göre değişir. CSMod belirli bir FPS artı
 
 ## Güncellemeler ve destek
 
-- Sürüm bildirimi almak için **Oturum → Güncellemeler → Depoyu ayarla** alanına `mhmtakfgl/csmod` yaz.
+- CSMod açılışta yeni sürümü denetler. Onay verdiğinde güncellemeyi indirip doğrular ve yeniden başlar. [Güncelleme ayarları](KILAVUZ.md#güncellemeler)
 - [Ayrıntılı kılavuzda](KILAVUZ.md) ekran kurtarma, yedeklere dönme ve kaynaktan derleme adımlarını bulabilirsin.
 - [Sorun bildirirken](https://github.com/mhmtakfgl/csmod/issues) CSMod sürümünü ve hatayı tekrarlayan adımları yaz. Kişisel bilgileri ve Steam kimliğini gizle.
 - [Üçüncü taraf bileşenler ve lisanslar](docs/licenses/NOTICE.txt)
