@@ -17,6 +17,8 @@ with ZipFile(archive, "w", ZIP_DEFLATED) as z:
     z.write(folder / "CSMod.exe", "CSMod.exe")
     for pattern in (
         "README.md",
+        "KILAVUZ.md",
+        "docs/images/*.png",
         "docs/licenses/*.txt",
         "src/csmod/**/*.py",
         "src/csmod/assets/csmod.ico",

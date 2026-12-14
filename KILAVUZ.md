@@ -1,4 +1,4 @@
-# CSMod 1.9.0
+# CSMod 1.9.0 kullanım kılavuzu
 
 **Optimize et ve başlat** ile önerilen ayarları ilk kullanımda onaylayın. Seçimler hatırlanırsa aynı ayarlarla sonraki başlatma tek tık sürer. Yanındaki ayar düğmesiyle otomatik işlemleri değiştirebilirsiniz. **Profille başlat** yalnızca profilinizi uygular.
 
@@ -6,13 +6,13 @@ Otomatik mod mevcut bağlantıyı ölçer ve uygunsa WARP ile karşılaştırır
 
 Oturum sona erdiğinde geçici değişiklikler geri alınır. Otomatik mod profil dosyasını güncellemez, FPS testi çalıştırmaz ve kalıcı ağ kartı veya oyun yapılandırması yazmaz.
 
-PresentMon 2.6.1’in gerçek CSV çıktısındaki küçük harfle başlayan kare süresi sütunu artık desteklenir. Eski kayıtlar aynı hesaplama yöntemiyle okunur.
+CSMod, PresentMon 2.6.1 CSV dosyalarında küçük harfle başlayan kare süresi sütununu da okur.
 
 **Oturum → Ölçümler → Kayıt iznini sına** ile PresentMon kayıt iznini oyunu açmadan kontrol edebilirsiniz. Bir saniyelik deneme CSMod üzerinde çalışır ve hesap izinlerini değiştirmez. Ekran kurtarma zamanlayıcısı yalnızca kendisini başlatan ekran değişikliğini geri alır.
 
-**Başlangıç** — ZIP paketini açıp CSMod.exe dosyasını çalıştırın. Ana ekranda profilinizi seçip Sistem ve profil düğmesiyle etkilerini inceleyin. Yalnızca istediğiniz değişiklikleri açın. Kaydet düğmesi yerel profili günceller. Ağ kartı, Autoexec ve CS2 grafik değişiklikleri kendi onay adımlarıyla kalıcı olarak uygulanır.
+**Başlangıç** — Ana ekranda profilinizi seçip Sistem ve profil düğmesiyle etkilerini inceleyin. Yalnızca istediğiniz değişiklikleri açın. Kaydet düğmesi yerel profili günceller. Ağ kartı, Autoexec ve CS2 grafik değişiklikleri kendi onay adımlarıyla kalıcı olarak uygulanır.
 
-## 1.8 kullanım kılavuzu
+## Temel özellikler
 
 - **Ağ ve rota** sekmelerinde bağlantı testleri, WARP karşılaştırması ve fiziksel kart seçenekleri ayrı görünür. Teknik açıklamalar için işaretçiyi ayarın üzerinde tutun.
 - **Performans → İşlemci ve güç** bölümünde CPU 0 ve diğer mantıksal işlemcileri CS2 için kapatabilirsiniz. İşaretli işlemciler devre dışı kalır. En az biri açık kalmalıdır. Mevcut işlemci izinleri genişletilmez. 64 üzerinde mantıksal işlemcili sistemlerde özel maske uygulanmaz.
@@ -63,9 +63,9 @@ Windows 10/11 x64 üzerinde Steam ile CS2 oturumlarını yönetir. Profil düzen
 
 ## Kullanım
 
-1. ZIP içindeki `CSMod.exe` veya yerel `dist/1.9.0/CSMod.exe` dosyasını açın. Eski sürümleri aynı anda çalıştırmayın. İlk kurulumda donanıma bağlı değişiklikler kapalıdır.
+1. İndirdiğiniz `CSMod.exe` dosyasını çalıştırın. ZIP paketini kullanıyorsanız önce arşivi çıkarın.
 2. Sol taraftan profil seçin veya **Profilleri yönet** ile bir kopya oluşturun. Ayarları düzenleyip kaydedin.
-3. **Ping ölç** mevcut bağlantıyı sınar. **Önizle** yapılacak değişiklikleri gösterir. **CS2’yi başlat** etkin profili uygular ve Steam’e açılış isteği yollar.
+3. **Ping ölç** ile bağlantınızı sınayın. **Profille başlat** seçili profili uygular ve Steam üzerinden CS2’yi açar. Otomatik önerileri de uygulamak için **Optimize et ve başlat** seçeneğini kullanın.
 4. Oyun açıldığında CSMod bildirim alanında çalışabilir. Çıkıştan sonra varsayılan 10 saniyelik beklemeyi ve geri yüklemeyi tamamlamasına izin verin. Geçmiş sayfasında son ölçümleri ve bu çalıştırmaya ait olayları inceleyin.
 
 ### Ağ ve rota
@@ -96,7 +96,7 @@ Windows ekran modu isteğe bağlıdır. 4:3 için önce oyun içi tam ekranı de
 
 `%LOCALAPPDATA%\CSMod` altında profiller, son 100 ağ ölçümü ve yalnız gerektiğinde açık oturum kaydı bulunur. Yarım kalmış bir işlemde CS2’yi kapatıp **Geri yükle** düğmesine basın. Kayıt dosyasını silmeyin. Hizmet geri yüklemesi gerekiyorsa yönetici olarak yeniden açın. Windows modunu değiştirdiğiniz monitörün bağlı olduğundan emin olun.
 
-## 1.3 ölçüm ve raporlar
+## Ölçüm ve raporlar
 
 **Oturum** bölümünde FPS kaydını ve ağ takibini ayrı ayrı açıp kaydedin. Mevcut profillerin tercihlerinin değişmemesi için ikisi de başlangıçta kapalıdır. Oturum özeti her durumda tutulur. Son 100 kayıt bu bilgisayardaki `%LOCALAPPDATA%\CSMod\reports.json` dosyasındadır. Raporlar uygulama yeniden açıldığında da görünür.
 
@@ -110,7 +110,7 @@ Windows ekran modu isteğe bağlıdır. 4:3 için önce oyun içi tam ekranı de
 
 ZIP paketini açıp CSMod.exe dosyasını çalıştırın. **Profilleri yönet → Dışa aktar** yalnızca profil adını ve seçili tercihleri JSON olarak kaydeder. Steam kimliği, grafik dosyası, ağ geçmişi ve raporlar aktarılmaz. **İçe aktar** sırasında eksik donanım ve araçlar denetlenir. Otomatik oyun algılama kapalı gelir. Paylaşılan profilin hizmet ve uygulama listesini inceleyin.
 
-**Oturum → Güncellemeler → Depoyu ayarla** alanı isteğe bağlıdır. GitHub depo adını kullanıcı/depo şeklinde kaydetmek açılışta sürüm denetimini etkinleştirir. Boş bırakarak kapatabilirsiniz. Son yayımlanmış sürümün v1.3.0 gibi bir etiketi olmalıdır. Gizli depoları GitHub’da oturum açarak kontrol edin. Yeni sürüm bildirilir, kendiliğinden indirilip çalıştırılmaz.
+Açılışta yeni sürümleri denetlemek için **Oturum → Güncellemeler → Depoyu ayarla** alanına `mhmtakfgl/csmod` yazın. CSMod yeni sürümü bildirir. İndirme ve kurulum size aittir. Denetimi kapatmak için alanı boş bırakın.
 
 ## Geliştirme
 
