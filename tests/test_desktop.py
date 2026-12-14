@@ -1,0 +1,227 @@
+"""Exercise the desktop layout with synthetic profiles and measurements."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PySide6.QtWidgets import QApplication
+
+from csmod import windows as win
+from csmod.app import STYLE, App
+
+
+class DesktopTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.qt = QApplication.instance() or QApplication([])
+        cls.qt.setStyle("Fusion")
+        cls.qt.setStyleSheet(STYLE)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        for target, value in [
+            (win.game, None),
+            (win.vibrance, 50),
+            (win.current, "1920×1080 · 144 Hz"),
+            (win.modes, {"1920×1080 · 144 Hz": None}),
+        ]:
+            mock = patch.object(win, target.__name__, return_value=value)
+            mock.start()
+            self.addCleanup(mock.stop)
+        steam = patch("csmod.video.locate", side_effect=FileNotFoundError)
+        steam.start()
+        self.addCleanup(steam.stop)
+        self.ui = App(self.root)
+        self.ui.show()
+        self.addCleanup(self.ui.close)
+
+    def test_navigation(self):
+        self.ui.resize(958, 610)
+        for index, nav in enumerate(self.ui.nav):
+            nav.click()
+            self.qt.processEvents()
+            self.assertEqual(self.ui.stack.currentIndex(), index)
+            self.assertEqual(
+                self.ui.stack.currentWidget().horizontalScrollBar().maximum(), 0
+            )
+
+    def test_without_nvidia_or_warp(self):
+        with (
+            patch("csmod.windows.vibrance", side_effect=OSError("No driver")),
+            patch("csmod.windows.CLI", self.root / "missing.exe"),
+            patch("csmod.windows.displays", return_value={}),
+        ):
+            ui = App(self.root)
+            try:
+                self.assertFalse(ui.values()["warp"])
+                self.assertFalse(ui.values()["color"])
+                self.assertIn("erişilemiyor", ui.color_title.text())
+                self.assertTrue(ui.launch.isEnabled())
+                ui.page(3)
+                self.assertEqual(ui.display_choice.count(), 1)
+            finally:
+                ui.close()
+
+    def test_check_capture(self):
+        from PySide6.QtTest import QTest
+
+        with patch("csmod.benchmark.capture", return_value=None) as capture:
+            self.ui.page(5)
+            self.ui.tabs_by_page[5][1].click()
+            self.ui.check_capture.click()
+            for _ in range(100):
+                if not self.ui.job:
+                    break
+                QTest.qWait(10)
+            self.assertIsNone(self.ui.job)
+            self.assertTrue(capture.call_args.kwargs["check_only"])
+            self.assertIn("doğrulandı", self.ui.status.text())
+            self.assertFalse((self.root / "session.json").exists())
+
+    def test_load_decline(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        self.ui.page(1)
+        with (
+            patch.object(QMessageBox, "question", return_value=QMessageBox.No),
+            patch("csmod.app.Session") as session,
+        ):
+            self.ui.load_btn.click()
+            session.assert_not_called()
+        self.ui.receive("load_result", "test result")
+        self.assertEqual(self.ui.load_result.text(), "test result")
+
+    def test_card_controls(self):
+        d = {
+            "id": "{01234567-89ab-cdef-0123-456789abcdef}",
+            "flags": {"*EEE": 0},
+            "name": "LAN",
+            "status": "Up",
+            "mtu": 1500,
+        }
+        self.ui.receive("cards", [d])
+        self.assertFalse(self.ui.nic_rows["RSS"][1].isEnabled())
+        self.assertEqual(self.ui.nic_rows["*EEE"][1].text(), "Aç")
+        with patch("csmod.network.nic.saved", return_value=0):
+            self.ui.show_card()
+            self.assertEqual(self.ui.nic_rows["*EEE"][1].text(), "Geri yükle")
+        self.ui.receive("cards", [])
+        self.assertFalse(self.ui.nic_rows["*EEE"][1].isEnabled())
+
+    def test_second_monitor(self):
+        token = "b" * 24
+        with (
+            patch.object(win, "modes", return_value={"1600×900 · 120 Hz": None}),
+            patch.object(win, "current", return_value="1600×900 · 120 Hz"),
+        ):
+            self.ui.display_choice.addItem("Test", token)
+            self.ui.display_choice.setCurrentIndex(self.ui.display_choice.count() - 1)
+            self.assertEqual(self.ui.values()["display_id"], token)
+            self.assertEqual(self.ui.values()["hz"], 120)
+            self.assertEqual(self.ui.values()["resolution"], "1600×900")
+        self.ui.display_choice.setCurrentIndex(0)
+
+    def test_profile_diff(self):
+        from csmod.overview import differences
+
+        current = self.ui.values()
+        self.assertEqual(differences(self.ui, current, current), [])
+        changed = {**current, "cpu": not current["cpu"], "pause": ["Spotify.exe"]}
+        diff = differences(self.ui, current, changed)
+        self.assertEqual(len(diff), 2)
+        self.assertIn("Spotify.exe", " ".join(diff))
+
+    def test_power_choice(self):
+        self.ui.page(2)
+        self.assertEqual(self.ui.values()["power"], "")
+        if self.ui.power_choice.count() > 1:
+            self.ui.power_choice.setCurrentIndex(1)
+            self.assertEqual(
+                self.ui.values()["power"], self.ui.power_choice.itemData(1)
+            )
+            self.assertIn(
+                self.ui.power_choice.currentText(), self.ui.summary(self.ui.values())
+            )
+            self.ui.power_choice.setCurrentIndex(0)
+
+    def test_pause_priority(self):
+        self.ui.lists["background"]["Discord.exe"].setChecked(True)
+        self.ui.lists["pause"]["Discord.exe"].setChecked(True)
+        self.assertEqual(self.ui.values()["background"], [])
+        self.assertEqual(self.ui.values()["pause"], ["Discord.exe"])
+        self.ui.lists["pause"]["Discord.exe"].setChecked(False)
+
+    def test_sections(self):
+        self.ui.resize(958, 610)
+        before = self.ui.values()
+        for page, buttons in self.ui.tabs_by_page.items():
+            self.ui.page(page)
+            for btn in buttons:
+                btn.click()
+                self.qt.processEvents()
+                self.assertTrue(btn.isChecked())
+                self.assertEqual(sum(b.isChecked() for b in buttons), 1)
+                self.assertEqual(
+                    self.ui.stack.currentWidget().horizontalScrollBar().maximum(), 0
+                )
+        self.assertEqual(before, self.ui.values())
+        self.assertTrue(all(w.toolTip() for w in self.ui.controls.values()))
+        for w in self.ui.controls.values():
+            for child in getattr(w, "steps", []):
+                self.assertTrue(w.rect().contains(child.geometry()), w.accessibleName())
+
+    def test_autoexec_dialog(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import (
+            QCheckBox,
+            QMessageBox,
+            QPlainTextEdit,
+            QPushButton,
+        )
+
+        path = self.root / "autoexec.cfg"
+        path.write_bytes(b"// original")
+
+        def click():
+            dialog = self.qt.activeModalWidget()
+            dialog.findChildren(QCheckBox)[0].setChecked(True)
+            self.preview = dialog.findChild(QPlainTextEdit).toPlainText()
+            for b in dialog.findChildren(QPushButton):
+                if b.text() == "Kaydet":
+                    b.click()
+                    return
+            dialog.reject()
+
+        with (
+            patch("csmod.config.locate", return_value=path),
+            patch.object(QMessageBox, "question", return_value=QMessageBox.Yes),
+        ):
+            QTimer.singleShot(80, click)
+            self.ui.graphics.autoexec()
+        self.assertIn("fps_max", self.preview)
+        self.assertTrue(path.read_bytes().startswith(b"// original"))
+        self.assertIn(b"fps_max", path.read_bytes())
+
+    def test_network_table(self):
+        record = {
+            "ts": 1700000000,
+            "rows": [[38.5, 1.1, 11], [None, None, 0]] * 4,
+            "cap": 50,
+            "label": "Ölçüm",
+            "route": "Normal",
+            "busy": False,
+        }
+        (self.root / "history.json").write_text(json.dumps([record]), encoding="utf8")
+        self.ui.readings()
+        latency, bar, jitter, count = self.ui.latency[0]
+        self.assertGreater(bar.value(), 0)
+        self.assertEqual(
+            (latency.text(), jitter.text(), count.text()),
+            ("38.5 ms", "1.1 ms", "11 / 12"),
+        )
+        self.assertEqual(self.ui.latency[1][0].text(), "—")
+        self.assertEqual(self.ui.latency[1][1].value(), 0)

@@ -1,0 +1,15 @@
+CSMod for Windows — dependency notices
+
+Python 3.14, psutil, pywin32 and PyInstaller licenses are provided with the distribution.
+Qt, PySide6 and Shiboken 6.12.1 are used as shared libraries under LGPL v3.
+Sources and release archives:
+https://code.qt.io/cgit/pyside/pyside-setup.git/
+https://code.qt.io/cgit/qt/qtbase.git/
+https://code.qt.io/cgit/qt/qtsvg.git/
+https://download.qt.io/archive/qt/
+https://download.qt.io/official_releases/QtForPython/
+The distribution includes CSMod sources and build scripts. Follow README.md to run
+from source, substitute compatible library versions and rebuild the application.
+The optional Intel PresentMon executable is downloaded separately from its upstream
+release when requested. It is not part of this archive.
+https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.1
