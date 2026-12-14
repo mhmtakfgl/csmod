@@ -1,116 +1,162 @@
 # CSMod 1.9.0 kullanım kılavuzu
 
-**Optimize et ve başlat** ile önerilen ayarları ilk kullanımda onaylayın. Seçimler hatırlanırsa aynı ayarlarla sonraki başlatma tek tık sürer. Yanındaki ayar düğmesiyle otomatik işlemleri değiştirebilirsiniz. **Profille başlat** yalnızca profilinizi uygular.
+Windows 10 veya 11 x64 üzerinde Steam ile CS2 oynuyorsanız [CSMod.exe dosyasını indirin](https://github.com/mhmtakfgl/csmod/releases/latest/download/CSMod.exe) ve çalıştırın. ZIP paketini indirdiyseniz önce arşivi çıkarın.
 
-Otomatik mod mevcut bağlantıyı ölçer ve uygunsa WARP ile karşılaştırır. Rota geçişi interneti kısa süre kesebilir. Prizde uygun güç planını seçer, CS2 ve bazı arka plan uygulamalarının önceliğini ayarlar. NVIDIA canlılığı için profil tercihi yoksa oyun odaktayken %75 dener. Askıya alma, hizmet durdurma ve çözünürlük değişimi yalnızca profilde seçilmişse uygulanır. Ekran değişiminde güvenlik onayı korunur.
+[Genel bakış](#genel-bakış) · [Ağ ve rota](#ağ-ve-rota) · [Performans](#performans) · [Ekran ve renk](#ekran-ve-renk) · [CS2 grafikleri](#cs2-grafikleri) · [Oturum](#oturum) · [Geçmiş](#geçmiş) · [Raporlar](#raporlar)
 
-Oturum sona erdiğinde geçici değişiklikler geri alınır. Otomatik mod profil dosyasını güncellemez, FPS testi çalıştırmaz ve kalıcı ağ kartı veya oyun yapılandırması yazmaz.
+## Genel bakış
 
-CSMod, PresentMon 2.6.1 CSV dosyalarında küçük harfle başlayan kare süresi sütununu da okur.
+1. Sol menüden bir profil seçin. Farklı ayarları denemek için **Profilleri yönet** ile profilinizin bir kopyasını oluşturun.
+2. **Sistem ve profil** ile ekranları, güç planını ve seçili profilin etkilerini inceleyin. Listeden başka bir profil seçerek farkları görebilirsiniz.
+3. İstediğiniz ayarları düzenleyin. **Kaydet** yerel profili günceller. **Ping ölç** ile maç öncesi bağlantıyı kontrol edin.
+4. Aşağıdaki iki seçenekten biriyle oyunu başlatın.
 
-**Oturum → Ölçümler → Kayıt iznini sına** ile PresentMon kayıt iznini oyunu açmadan kontrol edebilirsiniz. Bir saniyelik deneme CSMod üzerinde çalışır ve hesap izinlerini değiştirmez. Ekran kurtarma zamanlayıcısı yalnızca kendisini başlatan ekran değişikliğini geri alır.
+| Düğme | Ne zaman kullanılır? |
+| --- | --- |
+| **Profille başlat** | Yalnızca kaydettiğiniz ayarları uygulayıp CS2’yi Steam üzerinden açmak istediğinizde. |
+| **Optimize et ve başlat** | Bağlantı, güç, işlem önceliği ve renk için otomatik önerileri de kullanmak istediğinizde. İlk açılışta seçimleri onaylayın. Sonraki açılışlar için seçimleri kaydedebilir veya yanındaki ayar düğmesinden değiştirebilirsiniz. |
 
-**Başlangıç** — Ana ekranda profilinizi seçip Sistem ve profil düğmesiyle etkilerini inceleyin. Yalnızca istediğiniz değişiklikleri açın. Kaydet düğmesi yerel profili günceller. Ağ kartı, Autoexec ve CS2 grafik değişiklikleri kendi onay adımlarıyla kalıcı olarak uygulanır.
+Otomatik mod bağlantıyı ölçer, uygunsa WARP ile karşılaştırır ve bilgisayar prize bağlıysa uygun güç planını seçer. CS2 ile bazı arka plan uygulamalarının önceliğini ayarlar. Profilde renk tercihi yoksa desteklenen NVIDIA ekranında oyun odaktayken %75 canlılık dener. Askıya alma, hizmet durdurma ve çözünürlük değişimi yalnızca profilde seçilmişse uygulanır. Otomatik mod profilinizi değiştirmez veya kendiliğinden FPS testi başlatmaz.
 
-## Temel özellikler
+> **Oyun kapanınca** geçici ayarlar geri alınır. Ağ kartı, CS2 görüntü dosyası ve Autoexec için ayrıca onayladığınız değişiklikler kalıcıdır. Yarım kalan oturumlar için [Kurtarma](#kurtarma) bölümüne bakın.
 
-- **Ağ ve rota** sekmelerinde bağlantı testleri, WARP karşılaştırması ve fiziksel kart seçenekleri ayrı görünür. Teknik açıklamalar için işaretçiyi ayarın üzerinde tutun.
-- **Performans → İşlemci ve güç** bölümünde CPU 0 ve diğer mantıksal işlemcileri CS2 için kapatabilirsiniz. İşaretli işlemciler devre dışı kalır. En az biri açık kalmalıdır. Mevcut işlemci izinleri genişletilmez. 64 üzerinde mantıksal işlemcili sistemlerde özel maske uygulanmaz.
-- **CS2 grafikleri → Autoexec** ile FPS sınırı, eşleştirme pingi ve telemetri seçeneklerini düzenleyin. Dosyanın tamamını önizleyin. Kayıt tüm Steam hesaplarının ortak oyun kurulumuna yazılır. CSMod yalnız işaretli bölümünü yönetir. Son yedeğe dön işlemi önceki dosyayı geri getirir. Önceden dosya yoksa sadece CSMod’un oluşturduğu ve sonradan değiştirilmemiş dosya kaldırılır. Bir komutu dosyadan çıkarmak oyunun kaydettiği değeri kendiliğinden sıfırlamaz.
-- **Oturum → Ölçümler** bölümünden isteğe bağlı işlemci, bellek ve 3D motor takibini açabilirsiniz. En yoğun mantıksal işlemci sistem genelini gösterir. CPU ve 3D motoru verileri CS2 işlemine aittir. Yoğunluk tek başına darboğaz tanısı vermez.
-- **Raporlar → A/B deneyi** ile CPU 0 veya önceliği karşılaştırın. PresentMon’u Ölçümler sekmesinden yükleyin. Canlı kayıt için Windows izni gerekir. Her koşuyu aynı haritada ve aynı etiketle başlatın. Gecikme süresinde sahneyi hazırlayın. Oyun kapanınca ölçüm kaydedilir. Üç çiftin sırası AB, BA, AB’dir. Kesintili ve uyumsuz kayıtlar sayılmaz. Geçerli altı koşudan sonra A veya B ayarını elle kaydedebilirsiniz. Yeni seri için farklı bir etiket kullanın.
+### Profilleri yönet
 
+Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değeri ve bulunabiliyorsa CS2 ping sınırı cihazdan alınır. Mevcut profil tercihleri korunur.
 
-## Ekran, uygulama ve profil yönetimi
+- **Dışa aktar** profil adını ve seçili tercihleri JSON dosyasına kaydeder. Steam kimliği, özel uygulama yolları, grafik dosyası, ağ geçmişi ve raporlar paylaşılmaz.
+- **İçe aktar** eksik donanım ve araçları denetler. Otomatik oyun algılama ve askıya alma kapalı gelir. Güç planını yeniden seçin ve uygulama ile hizmet listelerini gözden geçirin.
 
-**Genel bakış → Sistem ve profil** bilgisayarın ekranlarını, güç planını, Windows tercihlerini ve profil etkilerini gösterir. Açılır listeden kayıtlı bir profil seçerek farkları inceleyebilirsiniz. Windows kayıt defterindeki tercihler sürücünün etkin çalışma durumunu garanti etmez.
+## Ağ ve rota
 
-**Ekran ve renk** bölümünde hedef monitörü seçin. Her profil için ayrı hedef ve renk belirlenebilir. Renk takibi açıksa CS2 başka ekrana taşındığında önceki ekran ilk değerine döner. Oyun ön planda değilken diğer pencereler hedef alınmaz. Alt+Tab sırasında Windows modunu geri alma isteğe bağlıdır. Bu özellik yalnız CSMod üzerinden onaylanan mod için çalışır. Kablo veya ekran değişiminde hedefi yeniden seçin.
+### Bağlantı testleri
 
-**Performans → EXE ekle** ile kendi uygulamalarınızı tam dosya yoluna göre seçebilirsiniz. Oyun başlatılırken normal ve normal üstü önceliğe sahip eşleşmelerin önceliği düşürülür. Özel uygulamaların yolları dışa aktarılan profilde yer almaz. CPU kullanımı bir saniyelik ölçümle tüm mantıksal işlemcilere göre gösterilir.
+**Yük altında gecikme** testi için diğer indirmeleri durdurun. Steam bölgesini ve yön başına 16, 64 veya 256 MiB seçip **Yük testini başlat** düğmesine basın. Test, aynı bölgeye boşta, indirme sırasında ve yükleme sırasında yapılan ping ölçümlerini karşılaştırır.
 
-**Raporlar** bölümünde CPU 0 önerisi üçer koşunun değişkenliğini de kontrol eder. Fark %1 düşük FPS dalgalanmasını aşmıyorsa veya FPS, %1 düşük ya da P99 aralığı ortancanın %10’unu aşıyorsa öneri verilmez.
+- Parantez içindeki pozitif fark, medyan gecikmenin kaç milisaniye arttığını gösterir. Beşten az yanıt veya %70’in altında yanıt oranı yetersizdir.
+- Tek bağlantı hızlı bir hattı dolduramayabilir. Gerekirse daha yüksek veri sınırı deneyin. Sonuç tek başına ağda kuyruk birikmesini kanıtlamaz.
+- Test [Cloudflare](https://github.com/cloudflare/speedtest) üzerinden veri indirir ve rastgele üretilmiş veri yükler. Protokol trafiği de kotaya sayılabilir. CS2 açılırsa test durur. İptal işlemi sürmekte olan isteğin bitmesini bekleyebilir. Son tamamlanan sonuç yerel `loadtest.txt` dosyasına yazılır.
 
+**MTU ölç** seçilen bölgeye parçalanmadan ulaşabilen IPv4 paket boyutunu sınar. Test, yerel MTU sınırını ve 9000 baytı aşmaz. Zaman aşımından daha düşük bir MTU sonucu çıkarılmaz. Ölçüm o anki rotaya aittir ve Windows ayarını değiştirmez.
 
-## Ağ kartı ve MTU
+### Rota seçimi
 
-**Ağ ve rota → Kartları tara** ile fiziksel kartları okuyun. Interrupt Moderation, EEE, Advanced EEE ve RSS için sürücüden doğrulanabilen açık veya kapalı değerler gösterilir. Okunamayan özellikler değiştirilemez. Tarama ve MTU testi yönetici izni istemez.
+**WARP ile otomatik seçim** için Cloudflare WARP kurulu ve WARP modunda olmalıdır. CSMod oyunu başlatmadan önce rotaları karşılaştırır. İki kararlı bölge bulunamazsa seçim durabilir. Bu durumda karşılaştırmayı kapatıp mevcut bağlantıyla oynayabilirsiniz.
 
-**Aç / Kapat** kalıcı bir Windows ayarı değiştirir. Yönetici izni gerekir. Ağ bağlantısı kesilebilir. Uzak bağlantı, maç veya dosya aktarımı sırasında kullanmayın. İlk değeri CSMod kart ve özellik başına ayrı bir dosyaya kaydeder. Oyun kapanınca bu ayarlar değişmez. **Kartları tara → Geri yükle** ile ilgili özelliği geri alın. Doğrulama başarısızsa tekrar tarayın. Kayıtlar %LOCALAPPDATA%/CSMod/nic-*.json dosyalarındadır. Yedekleri silmeyin. Bir seferde tek ayar deneyin.
+> WARP geçişi tüm bilgisayarın bağlantısını kısa süre kesebilir. Görüşme, indirme veya uzak bağlantı sırasında karşılaştırmayı kapatın. CS2 açıkken rota değiştirilmez.
 
-**MTU ölç** seçili Steam bölgesine parçalanması yasaklanmış IPv4 paketleri gönderir. Zaman aşımında daha düşük bir MTU varsaymaz. Sonuç o rotaya ve test anına özeldir. Test en fazla 9000 baytı ve yerel bağlantının MTU sınırını dener. Windows ayarını değiştirmez.
+### Ağ kartı
 
-Tarayıcılar, toplantı, eşitleme ve oyun istemcileri için öncelik azaltma listesi genişletildi. Yeni seçimler varsayılan olarak kapalıdır.
+1. **Kartları tara** ile fiziksel kartı seçin. Sürücünün doğrulayabildiği Interrupt Moderation, EEE, Advanced EEE ve RSS değerleri düzenlenebilir. Açıklamayı görmek için işaretçiyi ayarın üzerinde tutun.
+2. **Aç** veya **Kapat** ile tek seferde bir özelliği değiştirin. Tarama ve MTU testi yönetici izni istemez. Değiştirme ve geri yükleme için yönetici izni gerekir.
+3. İlk değere dönmek için **Kartları tara** ile aynı kartı bulup ilgili özelliğin **Geri yükle** düğmesine basın. Doğrulama başarısızsa yeniden tarayın.
 
+**Bağlantı kesilebilir.** Maç, dosya aktarımı veya uzak bağlantı sırasında kart ayarını değiştirmeyin. Kart ve özellik bazında tutulan `%LOCALAPPDATA%\CSMod\nic-*.json` yedeklerini silmeyin.
 
-## Yük altında gecikme ve güç planı
+## Performans
 
-**Ağ ve rota → Yük testi** ile bir Steam bölgesi ve yön başına 16, 64 veya 256 MiB seçin. Başlamadan önce diğer indirmeleri durdurun. Test başlangıç, indirme ve yükleme sırasında aynı adrese ICMP yanıtlarını karşılaştırır. [Cloudflare test uçlarına](https://github.com/cloudflare/speedtest) HTTPS üzerinden bağlanır. Yüklemede yalnızca rastgele üretilmiş veri gönderilir. Protokol trafiği ayrıca kotaya sayılabilir. İptal, sürmekte olan ağ çağrısının bitmesini bekleyebilir. CS2 algılanırsa test kesilir.
+### İşlemci ve güç
 
-Pozitif fark, yük altında artan medyan gecikmedir. Beşten az yanıt veya %70 altında yanıt oranı yetersiz kabul edilir. Hızlı bağlantıda daha yüksek veri sınırı gerekebilir. Tek bağlantı hattı dolduramayabilir. Bu ölçüm kesin bufferbloat tanısı vermez. Son tamamlanan sonuç yerel loadtest.txt dosyasında saklanır.
+**İşaretlediğiniz mantıksal işlemciler CS2 için devre dışı kalır.** CPU 0’ı devre dışı bırakmak için CPU 0’ı işaretleyin. En az bir işlemciyi işaretsiz bırakın. CSMod mevcut işlemci izinlerini genişletmez. 64’ten fazla mantıksal işlemcide özel işlemci seçimi uygulanmaz.
 
-**Performans → Oyun sırasında Windows güç planı** yalnızca bilgisayarda bulunan planları listeler. Mevcut planı koru varsayılan seçenektir. CSMod ile başlatırken seçtiğiniz plan uygulanır. Oyun sırasında dışarıdan seçilen başka bir plan korunur. İçe aktarılan profillerde güç planını yeniden seçin.
+**Oyun sırasında Windows güç planı** listesinde bilgisayardaki planlar bulunur. Varsayılan seçim **Mevcut planı koru** seçeneğidir. Başka bir plan seçerseniz CSMod bunu oyun başında uygular. Oyun sırasında elle farklı bir plan seçerseniz çıkışta bu tercihiniz korunur.
 
+### Uygulamalar
 
-## Ağ ve arka plan
+Açık uygulamaların bellek ve işlemci kullanımını inceleyin. CPU yüzdesi bir saniyelik ölçümü tüm mantıksal işlemcilere göre gösterir. **EXE ekle** ile tam dosya yolunu seçin. CSMod eşleşen uygulamaları açık tutar ve normal veya normal üstü önceliklerini geçici olarak düşürür.
 
-**Performans** sayfasında desteklenen açık uygulamaları ve toplam çalışma kümelerini görebilirsiniz. Öncelik azaltma ve askıya alma aynı uygulama için birbirini dışlar. Askıya alma yalnız CSMod üzerinden başlatırken o anda açık olan seçili süreçleri duraklatır. Görüşmeler kopabilir ve indirmeler zaman aşımına uğrayabilir. Bellek serbest kalmaz. Güncelleme veya dosya yazma sırasında kullanmayın. Oyun sonunda ya da başlatma iptal edilince süreçler devam eder. CSMod beklenmedik şekilde kapanırsa oyunu kapatıp CSMod’u açın ve **Geri yükle** seçeneğini kullanın. İçe aktarılan profillerde askıya alma kapalıdır.
+### Askıya alma
 
-**Geçmiş** sayfasında yanıtsız ICMP denemeleri ve ilk bölgeye giden bağdaştırıcının ölçüm sırasındaki ortalama trafiği gösterilir. Bu değerler maç içi paket kaybını veya bağlantının maksimum hızını göstermez. WARP kullanırken sanal bağdaştırıcı görünebilir. Jitter yalnızca art arda alınan yanıtlarla hesaplanır. Eski ölçümlerin kaydedilmiş jitter değerleri değişmez.
+Aynı uygulama için öncelik düşürme veya askıya almadan birini seçin. Askıya alma, CSMod ile başlatma anında açık olan seçili işlemleri duraklatır. Oyun bitince veya başlatma iptal edilince işlemler devam eder.
 
+**Askıya alma belleği boşaltmaz.** Görüşmeler kopabilir, indirmeler zaman aşımına uğrayabilir. Dosya yazan veya güncellenen uygulamaları duraklatmayın.
 
-Windows 10/11 x64 üzerinde Steam ile CS2 oturumlarını yönetir. Profil düzenleyicisi, ağ ölçümü, işlemci ve ekran ayarları aynı uygulamada bulunur.
+### Hizmetler
 
-## Kullanım
+Seçili hizmetleri geçici olarak durdurmak için yönetici izni gerekir. Başlangıç türleri değişmez. Bir hizmete erişilemezse **Geçmiş → Oturum günlüğü** bölümünü kontrol edin.
 
-1. İndirdiğiniz `CSMod.exe` dosyasını çalıştırın. ZIP paketini kullanıyorsanız önce arşivi çıkarın.
-2. Sol taraftan profil seçin veya **Profilleri yönet** ile bir kopya oluşturun. Ayarları düzenleyip kaydedin.
-3. **Ping ölç** ile bağlantınızı sınayın. **Profille başlat** seçili profili uygular ve Steam üzerinden CS2’yi açar. Otomatik önerileri de uygulamak için **Optimize et ve başlat** seçeneğini kullanın.
-4. Oyun açıldığında CSMod bildirim alanında çalışabilir. Çıkıştan sonra varsayılan 10 saniyelik beklemeyi ve geri yüklemeyi tamamlamasına izin verin. Geçmiş sayfasında son ölçümleri ve bu çalıştırmaya ait olayları inceleyin.
+## Ekran ve renk
 
-### Ağ ve rota
+**Hedef ekranı** her profil için ayrı seçebilirsiniz. Monitörü veya kabloyu değiştirirseniz seçimi yenileyin.
 
-Cloudflare WARP isteğe bağlıdır. Karşılaştırma için uygulamanın kurulu ve WARP modunda olması gerekir. Tünel değişimi tüm bilgisayarı etkiler. Devam eden indirme, görüşme veya uzak bağlantı varsa karşılaştırmayı kapatın. CS2 açıkken rota değiştirilmez. Steam üzerinden doğrudan açılan oyunda yalnız işlemci ve renk ayarları devreye girer.
+**NVIDIA Digital Vibrance** desteklenen bir NVIDIA sürücüsü gerektirir. Sabit masaüstü değeriyle örneğin oyunda %75, masaüstünde %50 kullanabilirsiniz. Sabit değer kapalıysa önceki renk değeri geri gelir. Renk takibi açıkken oyunu başka monitöre taşırsanız önceki ekran özgün rengine döner. Aynı ayarı yöneten başka bir uygulama çakışmaya yol açabilir.
 
-Sekiz Avrupa noktasına 12’şer IPv4 ICMP isteği gönderilir. Önce Steam SDR adresleri alınır, gerekirse yerleşik adresler kullanılır. Gecikme medyanı, ardışık yanıt farklarının ortalaması ve yanıt sayısı gösterilir. Bu değerler gerçek sunucuyu veya maç pingini garanti etmez. Kararlı iki bölge bulunamazsa otomatik seçim durabilir. Karşılaştırmayı kapatarak mevcut bağlantıda oynayabilirsiniz.
+**Windows ekran modu** isteğe bağlıdır. 4:3 çözünürlük istiyorsanız önce oyun içi tam ekranı deneyin. Windows modunu da değiştirirseniz açılışta görüntüyü 15 saniye içinde onaylayın. Bu işlem oyun dosyasını, NVIDIA ölçeklemesini veya ikinci monitörü değiştirmez. Alt+Tab sırasında modu geri alma seçeneği yalnızca CSMod üzerinden onaylanan değişikliklerde çalışır.
 
-### Performans
+## CS2 grafikleri
 
-CPU 0 seçeneği yalnız CS2 işlemine uygulanır. Etkiyi kendi bilgisayarınızda karşılaştırın. Arka plan listesinde seçilen uygulamaların önceliği geçici olarak düşürülür. Uygulamalar zorla kapatılmaz. Yalnız hizmet seçimi için yönetici yetkisi gerekir. Başlangıç türleri değişmez. Seçili bir öğeye erişilemezse oturum günlüğünü kontrol edin.
+Steam’e giriş yapın ve CS2’yi kapatın. Hangi dosyayı değiştirdiğinize dikkat edin.
 
-### CS2 grafikleri
+| Ayar | Kapsam | Geri alma |
+| --- | --- | --- |
+| Görüntü (`cs2_video.txt`) | Etkin Steam hesabındaki tüm CSMod profilleri | **Yedeğe dön** önceki görüntü dosyasının tamamını geri getirir. |
+| **Autoexec** (`autoexec.cfg`) | Aynı oyun kurulumunu kullanan tüm Steam hesapları | **Son yedeğe dön** önceki dosyayı geri getirir. |
 
-Steam’e giriş yapın ve oyunu kapatın. **CS2 grafikleri** etkin hesabın `cs2_video.txt` dosyasını okur. Yalnız mevcut ve desteklenen alanlar gösterilir. Yeni profillerde Windows çözünürlüğü, yenileme hızı, desteklenen NVIDIA renk değeri ve bulunabilirse CS2 ping sınırı cihazdan alınır. Önceden kaydedilmiş tercihler korunur.
+### Görüntü ayarları
 
-**Yan ekrana geçince küçültmeyi önle** seçeneğini **Açık** yapıp **CS2’ye uygula** düğmesini kullanın. Bu seçenek `setting.fullscreen_min_on_focus_loss` değerini 0 yapar. Oyun odağı yine değişir. Ekran modu ve sürücü davranışı etkileyebilir. [Steam topluluk rehberi](https://steamcommunity.com/sharedfiles/filedetails/?id=3735276810) ve [grafik ayarları başvurusu](https://steamcommunity.com/sharedfiles/filedetails/?id=3046217806) teknik ayrıntıları içerir.
+Mevcut dosyada desteklenen alanları düzenleyip **CS2’ye uygula** ile onaylayın. **Yeniden oku** kaydedilmemiş düzenlemeleri bırakır. Hesap değişirse veya oyun dosyayı yeniden yazarsa güncel dosyayı tekrar okuyun.
 
-Uygulama değişiklikleri onaydan sonra Steam hesabına kalıcı kaydeder. Tüm CSMod profilleri aynı oyun ayarlarını kullanır. **Yeniden oku** kaydedilmemiş değişiklikleri bırakır. **Yedeğe dön** bu hesaba ait son uygulama öncesindeki görüntü dosyasını geri getirir. Kayıt sırasında hesap değişirse veya oyun dosyayı yeniden yazarsa işlemi güncel dosyayla tekrarlayın.
+İkinci monitöre geçerken oyunun küçülmesini önlemek için **Yan ekrana geçince küçültmeyi önle → Açık** seçimini uygulayın. Bu işlem `setting.fullscreen_min_on_focus_loss` değerini 0 yapar. Pencere odağı yine değişir. Sonuç ekran moduna ve sürücüye bağlıdır.
 
-### Ekran ve renk
+### Autoexec
 
-Digital Vibrance seçilen ekranda desteklenen NVIDIA sürücüsü gerektirir. Sabit masaüstü değeri açıksa örneğin oyun %75 ve masaüstü %50 olur. Kapalıysa oturum öncesi değer kullanılır. Alt+Tab geçişi isteğe bağlıdır. Aynı ayarı yöneten başka bir uygulamayla çakışma yaşanabilir.
+FPS sınırı, eşleştirme pingi ve telemetri seçeneklerini düzenleyin. Kaydetmeden önce dosyanın tamamını önizleyin. CSMod yalnızca işaretlediği bölümü yönetir. Bir komutu kaldırmak oyunun kaydettiği değeri sıfırlamaz. Önceden dosya yoksa geri alma işlemi yalnızca CSMod’un oluşturduğu ve sonradan değiştirilmemiş dosyayı kaldırır.
 
-Windows ekran modu isteğe bağlıdır. 4:3 için önce oyun içi tam ekranı deneyin. Windows değişikliği ayrıca seçilirse başlatma sırasında 15 saniyelik onay istenir. Windows ekran modu seçimi oyun dosyasını, NVIDIA ölçeklemeyi veya ikinci monitörü değiştirmez.
+## Oturum
 
-### Kurtarma
+### Başlatma
 
-`%LOCALAPPDATA%\CSMod` altında profiller, son 100 ağ ölçümü ve yalnız gerektiğinde açık oturum kaydı bulunur. Yarım kalmış bir işlemde CS2’yi kapatıp **Geri yükle** düğmesine basın. Kayıt dosyasını silmeyin. Hizmet geri yüklemesi gerekiyorsa yönetici olarak yeniden açın. Windows modunu değiştirdiğiniz monitörün bağlı olduğundan emin olun.
+- **Steam’den açılan CS2’yi takip et** açıkken CSMod yalnızca renk ve işlemci ayarlarını uygular. Windows ekran modu ve bağlantı değişmez.
+- **Oyun açıldığında tepsiye küçült** seçeneğiyle pencereyi gizleyebilirsiniz. Geri dönmek için bildirim alanındaki CSMod simgesine tıklayın.
+- **Başlatma zaman aşımı** içinde oyun algılanmazsa değişiklikler geri alınır. **Kapanış gecikmesi** kısa yeniden başlatmalarda profili açık tutar. Çıkışta varsayılan 10 saniyelik bekleme ve geri yükleme tamamlanana kadar CSMod’u açık bırakın.
 
-## Ölçüm ve raporlar
+#### Kurtarma
 
-**Oturum** bölümünde FPS kaydını ve ağ takibini ayrı ayrı açıp kaydedin. Mevcut profillerin tercihlerinin değişmemesi için ikisi de başlangıçta kapalıdır. Oturum özeti her durumda tutulur. Son 100 kayıt bu bilgisayardaki `%LOCALAPPDATA%\CSMod\reports.json` dosyasındadır. Raporlar uygulama yeniden açıldığında da görünür.
+Oturum yarım kaldıysa CS2’yi kapatın, değişiklik yapılan monitörün bağlı olduğunu kontrol edin ve CSMod’u yeniden açın. Hizmetleri geri yüklemek gerekiyorsa yönetici olarak çalıştırın. Sol menüdeki **Geri yükle** düğmesine basın. `%LOCALAPPDATA%\CSMod` içindeki açık oturum kaydını silmeyin.
 
-- **FPS** için uygulamadan [PresentMon 2.6.1](https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.1) konsol aracını indirin. CSMod SHA-256 özetini denetler. Windows’ta Performance Log Users üyeliği veya yönetici yetkisi gerekir. Araç oyunun işlem kimliğine göre tek bir ölçüm yapar. Gecikme oyun işlemi görüldüğünde başlar. Menüde beklenen süre de dahildir. Aynı haritada aynı rotayı izleyin ve ölçüm sırasında Alt+Tab yapmayın.
-- Yetki olmadan **Raporlar → VProf yapıştır** ile CS2 konsolundaki FPS: Avg=…, P1=… satırını veya **CSV / TXT aç** ile daha önce kaydedilmiş sonuçları kullanabilirsiniz. Kopyalanan metinden yalnız sayılar alınır. Dosyada birden çok VProf sonucu varsa sonuncusu okunur.
-- **Ağ takibi** seçilen bölgeye belirli aralıklarla bir ICMP isteği gönderir. Oyun açıkken rota değiştirmez. En az 15 ms medyan üstündeki yanıtlar sıçrama sayılır. Yanıtsız ICMP istekleri oyun içi paket kaybı olarak yorumlanmamalıdır.
-- **Raporlar** bölümündeki üst ve alt listelerden iki kayıt seçin. Aynı kaynaktan alınmış FPS değerleri karşılaştırılır. FPS verisi yoksa aynı bölgenin ağ ölçümleri karşılaştırılabilir. **Raporu kaydet** seçilen oturumun metin dökümünü oluşturur. Bu döküm yerel işlem bilgileri içerebilir.
-- **Test etiketi** ile aynı sahnedeki ölçümleri gruplayın. CPU 0 önerisi, her iki durumda da koşulları eşleşen en az üçer tamamlanmış PresentMon ölçümü ister. Program işlemci ayarını kendiliğinden değiştirmez. İçe aktarılan sonuçlar otomatik öneriye dahil edilmez.
+### Ölçümler
 
-## Arkadaşlarla paylaşım
+Oturum özeti her zaman tutulur. İhtiyacınız olan ölçümleri ayrı ayrı açıp kaydedin. FPS ve ağ takibi varsayılan olarak kapalıdır.
 
-ZIP paketini açıp CSMod.exe dosyasını çalıştırın. **Profilleri yönet → Dışa aktar** yalnızca profil adını ve seçili tercihleri JSON olarak kaydeder. Steam kimliği, grafik dosyası, ağ geçmişi ve raporlar aktarılmaz. **İçe aktar** sırasında eksik donanım ve araçlar denetlenir. Otomatik oyun algılama kapalı gelir. Paylaşılan profilin hizmet ve uygulama listesini inceleyin.
+| Ölçüm | Nasıl okunur? |
+| --- | --- |
+| Donanım takibi | Oyun ön plandayken yaklaşık iki saniyede bir örnek alınır. CPU ve 3D motoru CS2’ye, en yoğun mantıksal işlemci tüm sisteme aittir. Yüksek kullanım tek başına darboğazı göstermez. |
+| Kare hızı | PresentMon, CS2 işlemine ait tek bir kayıt alır. Gecikme süresi oyun algılandığında başlar ve menüde geçen süreyi de kapsar. |
+| Ağ takibi | Seçili bölgeye düzenli ICMP isteği gönderilir. Medyanın en az 15 ms üzerindeki yanıtlar sıçrama sayılır. |
 
-Açılışta yeni sürümleri denetlemek için **Oturum → Güncellemeler → Depoyu ayarla** alanına `mhmtakfgl/csmod` yazın. CSMod yeni sürümü bildirir. İndirme ve kurulum size aittir. Denetimi kapatmak için alanı boş bırakın.
+**Canlı FPS kaydı için** uygulamadan [PresentMon 2.6.1](https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.1) aracını indirin. CSMod dosyanın SHA-256 özetini denetler. Windows’ta Performance Log Users üyeliği veya yönetici izni gerekir. **Kayıt iznini sına** oyunu açmadan bir saniyelik deneme yapar ve izinlerinizi değiştirmez. Canlı kayıt alamıyorsanız [Raporlar](#raporlar) üzerinden mevcut sonuçları içe aktarabilirsiniz.
+
+### Güncellemeler
+
+**Depoyu ayarla** alanına `mhmtakfgl/csmod` yazın. CSMod açılışta yeni sürümü bildirir. İndirme ve kurulum size aittir. Denetimi kapatmak için alanı boş bırakın.
+
+## Geçmiş
+
+Üst listeden son 100 ağ ölçümünden birini seçin. **Oturum günlüğü** bu çalıştırmada yapılan işlemleri ve hataları gösterir.
+
+**Ping ölç** sekiz Avrupa noktasına 12’şer IPv4 ICMP isteği gönderir. Önce Steam SDR adresleri, gerekirse yerleşik adresler kullanılır. Sonuçlar maç sunucusunu veya maçtaki gecikmeyi garanti etmez.
+
+- **Medyan** yanıt sürelerinin ortanca değeridir. **Jitter** art arda alınan yanıtlar arasındaki farkların ortalamasıdır.
+- **Yanıtsız** ICMP istekleri maç içi paket kaybını doğrudan göstermez.
+- **Mbps** ilk bölgeye ulaşan ağ kartının ölçüm sırasındaki ortalama trafiğidir. Hattın en yüksek hızını göstermez. WARP açıkken sanal kart görünebilir.
+
+## Raporlar
+
+Son 100 oturum özeti `%LOCALAPPDATA%\CSMod\reports.json` dosyasında tutulur.
+
+### İki oturumu karşılaştırma
+
+1. Üst ve alt listeden birer kayıt seçin. FPS için aynı kaynaktan alınan sonuçları kullanın. FPS verisi yoksa aynı bölgenin ağ ölçümlerini karşılaştırabilirsiniz.
+2. Harici sonuçlar için **VProf yapıştır** ile CS2 konsolundaki `FPS: Avg=…, P1=…` satırını kullanın veya **CSV / TXT aç** ile dosya seçin. Yapıştırılan metinden yalnızca sayılar alınır. Birden çok VProf sonucu varsa sonuncusu okunur.
+3. **Raporu kaydet** seçili oturumu metin dosyasına aktarır. Paylaşmadan önce yerel işlem bilgilerini kontrol edin.
+
+### A/B deneyi
+
+1. [Canlı FPS kaydını hazırlayın](#ölçümler). **A/B deneyi** ile CPU 0 veya işlem önceliğini seçin.
+2. Aynı **Test etiketi** ve haritayla altı ölçüm yapın. Sıra **AB → BA → AB** şeklindedir. Gecikme süresinde aynı sahneyi hazırlayın, aynı rotayı izleyin ve ölçüm sırasında Alt+Tab kullanmayın.
+3. Her ölçüm oyun kapanınca kaydedilir. Kesintili veya uyumsuz ölçümler sayılmaz. Altı geçerli ölçümden sonra tercih ettiğiniz ayarı elle kaydedin. Yeni bir seri için etiketi değiştirin.
+
+**CPU 0 önerisi neden görünmüyor?** Her iki ayar için de koşulları eşleşen en az üçer tamamlanmış PresentMon kaydı gerekir. İçe aktarılan sonuçlar sayılmaz. Fark, %1 düşük FPS değerindeki dalgalanmayı aşmıyorsa veya FPS, %1 düşük FPS ya da P99 ölçümlerinin aralığı kendi ortancasının %10’unu geçiyorsa CSMod öneri vermez.
 
 ## Geliştirme
 
