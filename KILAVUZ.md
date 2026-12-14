@@ -4,7 +4,11 @@ Windows 10 veya 11 x64 üzerinde Steam ile CS2 oynuyorsanız [CSMod.exe dosyası
 
 [Genel bakış](#genel-bakış) · [Ağ ve rota](#ağ-ve-rota) · [Performans](#performans) · [Ekran ve renk](#ekran-ve-renk) · [CS2 grafikleri](#cs2-grafikleri) · [Oturum](#oturum) · [Geçmiş](#geçmiş) · [Raporlar](#raporlar)
 
+Görsellerdeki ayarlar örnektir. Donanımınıza göre seçenekler değişebilir. Tam boy görüntülemek için görsele tıklayın.
+
 ## Genel bakış
+
+[![Profil seçimi, oyunu başlatma düğmeleri ve Ping ölç](docs/images/genel.png)](docs/images/genel.png)
 
 1. Sol menüden bir profil seçin. Farklı ayarları denemek için **Profilleri yönet** ile profilinizin bir kopyasını oluşturun.
 2. **Sistem ve profil** ile ekranları, güç planını ve seçili profilin etkilerini inceleyin. Listeden başka bir profil seçerek farkları görebilirsiniz.
@@ -29,7 +33,11 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 ## Ağ ve rota
 
+[Bağlantı testleri](#bağlantı-testleri) · [Rota seçimi](#rota-seçimi) · [Ağ kartı](#ağ-kartı)
+
 ### Bağlantı testleri
+
+[![Ağ ve rota sekmesinde yük testi ve MTU ölçümü](docs/images/ag.png)](docs/images/ag.png)
 
 **Yük altında gecikme** testi için diğer indirmeleri durdurun. Steam bölgesini ve yön başına 16, 64 veya 256 MiB seçip **Yük testini başlat** düğmesine basın. Test, aynı bölgeye boşta, indirme sırasında ve yükleme sırasında yapılan ping ölçümlerini karşılaştırır.
 
@@ -41,11 +49,15 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 ### Rota seçimi
 
+[![WARP ile otomatik seçim, ping sınırı ve kararlılık ayarları](docs/images/rota.png)](docs/images/rota.png)
+
 **WARP ile otomatik seçim** için Cloudflare WARP kurulu ve WARP modunda olmalıdır. CSMod oyunu başlatmadan önce rotaları karşılaştırır. İki kararlı bölge bulunamazsa seçim durabilir. Bu durumda karşılaştırmayı kapatıp mevcut bağlantıyla oynayabilirsiniz.
 
 > WARP geçişi tüm bilgisayarın bağlantısını kısa süre kesebilir. Görüşme, indirme veya uzak bağlantı sırasında karşılaştırmayı kapatın. CS2 açıkken rota değiştirilmez.
 
 ### Ağ kartı
+
+[![Kartları tara düğmesi ve ağ kartı özellikleri](docs/images/kart.png)](docs/images/kart.png)
 
 1. **Kartları tara** ile fiziksel kartı seçin. Sürücünün doğrulayabildiği Interrupt Moderation, EEE, Advanced EEE ve RSS değerleri düzenlenebilir. Açıklamayı görmek için işaretçiyi ayarın üzerinde tutun.
 2. **Aç** veya **Kapat** ile tek seferde bir özelliği değiştirin. Tarama ve MTU testi yönetici izni istemez. Değiştirme ve geri yükleme için yönetici izni gerekir.
@@ -55,7 +67,11 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 ## Performans
 
+[İşlemci ve güç](#işlemci-ve-güç) · [Uygulamalar](#uygulamalar) · [Askıya alma](#askıya-alma) · [Hizmetler](#hizmetler)
+
 ### İşlemci ve güç
+
+[![CPU 0, işlem önceliği ve Windows güç planı](docs/images/islemci.png)](docs/images/islemci.png)
 
 **İşaretlediğiniz mantıksal işlemciler CS2 için devre dışı kalır.** CPU 0’ı devre dışı bırakmak için CPU 0’ı işaretleyin. En az bir işlemciyi işaretsiz bırakın. CSMod mevcut işlemci izinlerini genişletmez. 64’ten fazla mantıksal işlemcide özel işlemci seçimi uygulanmaz.
 
@@ -63,9 +79,13 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 ### Uygulamalar
 
+[![EXE ekle düğmesi ve önceliği düşürülebilen uygulamalar](docs/images/uygulamalar.png)](docs/images/uygulamalar.png)
+
 Açık uygulamaların bellek ve işlemci kullanımını inceleyin. CPU yüzdesi bir saniyelik ölçümü tüm mantıksal işlemcilere göre gösterir. **EXE ekle** ile tam dosya yolunu seçin. CSMod eşleşen uygulamaları açık tutar ve normal veya normal üstü önceliklerini geçici olarak düşürür.
 
 ### Askıya alma
+
+[![Oyun boyunca duraklatılabilecek uygulamalar](docs/images/askiya-alma.png)](docs/images/askiya-alma.png)
 
 Aynı uygulama için öncelik düşürme veya askıya almadan birini seçin. Askıya alma, CSMod ile başlatma anında açık olan seçili işlemleri duraklatır. Oyun bitince veya başlatma iptal edilince işlemler devam eder.
 
@@ -73,9 +93,13 @@ Aynı uygulama için öncelik düşürme veya askıya almadan birini seçin. Ask
 
 ### Hizmetler
 
+[![Geçici olarak durdurulabilecek Windows hizmetleri](docs/images/hizmetler.png)](docs/images/hizmetler.png)
+
 Seçili hizmetleri geçici olarak durdurmak için yönetici izni gerekir. Başlangıç türleri değişmez. Bir hizmete erişilemezse **Geçmiş → Oturum günlüğü** bölümünü kontrol edin.
 
 ## Ekran ve renk
+
+[![Hedef ekran, NVIDIA canlılığı, çözünürlük ve yenileme hızı](docs/images/ekran.png)](docs/images/ekran.png)
 
 **Hedef ekranı** her profil için ayrı seçebilirsiniz. Monitörü veya kabloyu değiştirirseniz seçimi yenileyin.
 
@@ -84,6 +108,8 @@ Seçili hizmetleri geçici olarak durdurmak için yönetici izni gerekir. Başla
 **Windows ekran modu** isteğe bağlıdır. 4:3 çözünürlük istiyorsanız önce oyun içi tam ekranı deneyin. Windows modunu da değiştirirseniz açılışta görüntüyü 15 saniye içinde onaylayın. Bu işlem oyun dosyasını, NVIDIA ölçeklemesini veya ikinci monitörü değiştirmez. Alt+Tab sırasında modu geri alma seçeneği yalnızca CSMod üzerinden onaylanan değişikliklerde çalışır.
 
 ## CS2 grafikleri
+
+[![Autoexec düğmesi, oyun ekranı ve grafik kalitesi seçenekleri](docs/images/grafikler.png)](docs/images/grafikler.png)
 
 Steam’e giriş yapın ve CS2’yi kapatın. Hangi dosyayı değiştirdiğinize dikkat edin.
 
@@ -100,11 +126,17 @@ Mevcut dosyada desteklenen alanları düzenleyip **CS2’ye uygula** ile onaylay
 
 ### Autoexec
 
+[![FPS sınırı, eşleştirme pingi ve dosya önizlemesi](docs/images/autoexec.png)](docs/images/autoexec.png)
+
 FPS sınırı, eşleştirme pingi ve telemetri seçeneklerini düzenleyin. Kaydetmeden önce dosyanın tamamını önizleyin. CSMod yalnızca işaretlediği bölümü yönetir. Bir komutu kaldırmak oyunun kaydettiği değeri sıfırlamaz. Önceden dosya yoksa geri alma işlemi yalnızca CSMod’un oluşturduğu ve sonradan değiştirilmemiş dosyayı kaldırır.
 
 ## Oturum
 
+[Başlatma](#başlatma) · [Ölçümler](#ölçümler) · [Güncellemeler](#güncellemeler)
+
 ### Başlatma
+
+[![Steam oyun algılama, kapanış gecikmesi ve kurtarma](docs/images/baslatma.png)](docs/images/baslatma.png)
 
 - **Steam’den açılan CS2’yi takip et** açıkken CSMod yalnızca renk ve işlemci ayarlarını uygular. Windows ekran modu ve bağlantı değişmez.
 - **Oyun açıldığında tepsiye küçült** seçeneğiyle pencereyi gizleyebilirsiniz. Geri dönmek için bildirim alanındaki CSMod simgesine tıklayın.
@@ -115,6 +147,8 @@ FPS sınırı, eşleştirme pingi ve telemetri seçeneklerini düzenleyin. Kayde
 Oturum yarım kaldıysa CS2’yi kapatın, değişiklik yapılan monitörün bağlı olduğunu kontrol edin ve CSMod’u yeniden açın. Hizmetleri geri yüklemek gerekiyorsa yönetici olarak çalıştırın. Sol menüdeki **Geri yükle** düğmesine basın. `%LOCALAPPDATA%\CSMod` içindeki açık oturum kaydını silmeyin.
 
 ### Ölçümler
+
+[![Donanım takibi, PresentMon izin testi ve oyun sırasında ağ takibi](docs/images/olcumler.png)](docs/images/olcumler.png)
 
 Oturum özeti her zaman tutulur. İhtiyacınız olan ölçümleri ayrı ayrı açıp kaydedin. FPS ve ağ takibi varsayılan olarak kapalıdır.
 
@@ -128,9 +162,13 @@ Oturum özeti her zaman tutulur. İhtiyacınız olan ölçümleri ayrı ayrı a�
 
 ### Güncellemeler
 
+[![GitHub deposunu ayarlama ve sürümü denetleme](docs/images/guncellemeler.png)](docs/images/guncellemeler.png)
+
 **Depoyu ayarla** alanına `mhmtakfgl/csmod` yazın. CSMod açılışta yeni sürümü bildirir. İndirme ve kurulum size aittir. Denetimi kapatmak için alanı boş bırakın.
 
 ## Geçmiş
+
+[![Ölçüm seçimi ve oturum günlüğünün ilk kullanımdaki görünümü](docs/images/gecmis.png)](docs/images/gecmis.png)
 
 Üst listeden son 100 ağ ölçümünden birini seçin. **Oturum günlüğü** bu çalıştırmada yapılan işlemleri ve hataları gösterir.
 
@@ -141,6 +179,8 @@ Oturum özeti her zaman tutulur. İhtiyacınız olan ölçümleri ayrı ayrı a�
 - **Mbps** ilk bölgeye ulaşan ağ kartının ölçüm sırasındaki ortalama trafiğidir. Hattın en yüksek hızını göstermez. WARP açıkken sanal kart görünebilir.
 
 ## Raporlar
+
+[![Oturum seçimi, sonuçları içe aktarma ve A/B deneyi düğmesi](docs/images/rapor.png)](docs/images/rapor.png)
 
 Son 100 oturum özeti `%LOCALAPPDATA%\CSMod\reports.json` dosyasında tutulur.
 
