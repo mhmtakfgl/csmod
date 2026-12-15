@@ -41,6 +41,21 @@ class QuickTests(unittest.TestCase):
         self.assertTrue(self.p["fps"])
         self.assertEqual(self.p["background"], [])
 
+    def test_protect_blocks_auto_and_opt_out_blocks_close(self):
+        p = dict(
+            self.p, protect=["Widgets.exe"], watch_apps=True, close_apps=["Spotify.exe"]
+        )
+        with patch.object(
+            opt.psutil,
+            "process_iter",
+            return_value=[SimpleNamespace(info={"name": "Widgets.exe"})],
+        ):
+            chosen = opt.prepare(p, dict(self.flags, power=False), Mock())
+        self.assertNotIn("Widgets.exe", chosen["background"])
+        off = opt.prepare(p, dict.fromkeys(opt.OPTIONS, False), Mock())
+        self.assertFalse(off["watch_apps"])
+        self.assertEqual(off["close_apps"], [])
+
     def test_battery(self):
         self.p.update(power=opt.HIGH, color=True, game=83)
         with patch.object(
@@ -85,7 +100,7 @@ class QuickTests(unittest.TestCase):
     def session(self):
         s = Session(self.p, Mock(), self.folder)
         s.quick = dict(dict.fromkeys(opt.OPTIONS, False), network=True)
-        s.net = Mock()
+        s.net = Mock(run_id="test")
         s.follow = Mock()
         s.background = Mock()
         return s

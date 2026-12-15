@@ -153,9 +153,52 @@ class DesktopTests(unittest.TestCase):
         proc.memory_info.return_value.rss = 1000000
         proc.cpu_percent.return_value = 1
         self.ui.sampled = [(proc, name)]
-        self.ui.previous_app = None
+        self.ui.app_stats.setCurrentItem(None)
         self.ui.app_usage()
         return proc
+
+    def test_protection_filter_and_saved_watch(self):
+        self.fake_running("Spotify.exe")
+        self.ui.exit_btn.click()
+        self.assertEqual(self.ui.values()["close_apps"], ["Spotify.exe"])
+        self.ui.protect_btn.click()
+        self.ui.controls["watch_apps"].setChecked(True)
+        self.assertTrue(self.ui.save())
+        self.assertFalse(self.ui.close_btn.isEnabled())
+        self.assertEqual(self.ui.values()["protect"], ["Spotify.exe"])
+        self.assertEqual(self.ui.values()["close_apps"], [])
+        self.ui.app_search.setText("spotifY.exe")
+        self.assertEqual(self.ui.app_stats.topLevelItemCount(), 1)
+        self.assertTrue(self.ui.db.items[self.ui.db.active]["watch_apps"])
+
+    def test_locked_voice(self):
+        self.fake_running("ts3client_win32.exe")
+        for b in (
+            self.ui.lower_btn,
+            self.ui.pause_btn,
+            self.ui.close_btn,
+            self.ui.exit_btn,
+        ):
+            self.assertFalse(b.isEnabled())
+        self.assertFalse(self.ui.dirty)
+
+    def test_rules_stay_on_selection(self):
+        self.fake_running("brave.exe")
+        self.ui.app_metrics["Spotify.exe"] = [3, 25, 400, 2, 1]
+        self.ui.sync_running()
+        self.assertEqual(self.ui.current_app(), "brave.exe")
+        self.ui.app_filter.setCurrentIndex(4)
+        self.assertEqual(self.ui.app_stats.topLevelItemCount(), 1)
+        self.assertEqual(self.ui.app_stats.topLevelItem(0).text(0), "Spotify.exe")
+
+    def test_visible_app_rates(self):
+        self.fake_running()
+        self.ui.net_rates = {"brave.exe": (2500000, 13000)}
+        self.ui.sync_running()
+        item = self.ui.app_stats.currentItem()
+        self.assertEqual(item.text(5), "2.5 MB/s")
+        self.assertEqual(item.text(6), "13.0 KB/s")
+        self.assertIn("trafiği", self.ui.advice.text())
 
     def test_running_roundtrip(self):
         self.fake_running()
@@ -163,7 +206,7 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(self.ui.values()["background"], ["brave.exe"])
         self.ui.pause_btn.click()
         self.assertTrue(self.ui.save())
-        self.assertIn("Askıya al", self.ui.app_stats.currentItem().text())
+        self.assertIn("Askıya al", self.ui.app_stats.currentItem().text(7))
         other = App(self.root)
         try:
             self.assertFalse(other.dirty)

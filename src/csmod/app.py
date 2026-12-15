@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from csmod import optimize, overview, updates
+from csmod import optimize, overview, recovery, updates
 from csmod import windows as win
 from csmod.journal import ROOT
 from csmod.network import nic
@@ -58,10 +58,11 @@ class App(QWidget, Views):
         self.loading = True
         self.dirty = False
         self.running = False
+        self.recover_at_start = folder == ROOT and (folder / "session.json").exists()
         self.setWindowTitle("CSMod  /  " + updates.VERSION)
         self.setWindowIcon(icon("logo"))
         area = self.screen().availableGeometry()
-        self.resize(min(1130, area.width() - 26), min(816, area.height() - 50))
+        self.resize(min(1170, area.width() - 26), min(842, area.height() - 50))
         self.setMinimumSize(min(958, area.width() - 30), min(610, area.height() - 55))
         self.build()
         self.tray = QSystemTrayIcon(self.windowIcon(), self)
@@ -102,6 +103,7 @@ class App(QWidget, Views):
     def load(self):
         self.loading = True
         p = self.db.items[self.db.active]
+        self.protected_names = list(p["protect"])
         self.custom_apps.clear()
         for path in p["custom"]:
             self.custom_apps.addItem(Path(path).name, path)
@@ -141,6 +143,7 @@ class App(QWidget, Views):
             "power": self.power_choice.currentData(),
             "display_id": self.display_choice.currentData(),
         }
+        p["protect"] = list(self.protected_names)
         p["custom"] = [
             self.custom_apps.itemData(i) for i in range(self.custom_apps.count())
         ]
@@ -162,10 +165,15 @@ class App(QWidget, Views):
             return
         p = self.values()
         self.sync_running()
+        self.regional_view()
         self.dirty = p != self.db.items[self.db.active]
         self.saved.setEnabled(self.dirty)
         self.saved.setText("  Kaydet" if self.dirty else "  Kayıtlı")
         self.headline.setText(self.db.active)
+        self.update_benefit(p)
+        self.rule_count.setText(
+            f"  /   {len(p['pause'])} askıya alma    ·    {len(p['background']) + len(p['custom'])} öncelik    ·    {len(p['services'])} hizmet"
+        )
         for (w, d), (title, note) in zip(
             self.stats,
             [
@@ -295,8 +303,20 @@ class App(QWidget, Views):
                 + (f"{p['resolution']}  /  {p['hz']} Hz" if p["screen"] else "Korunur"),
                 "Önceliği düşürülecekler  ·  " + (", ".join(p["background"]) or "Yok"),
                 "Güç planı  ·  " + self.power_choice.currentText(),
+                "Deneysel  ·  "
+                + (
+                    ", ".join(
+                        self.controls[k].accessibleName()
+                        for k in ("unpark", "nv_max", "usb_awake", "fast_cores")
+                        if p[k]
+                    )
+                    or "Yok"
+                ),
                 "Özel uygulamalar  ·  "
                 + (", ".join(Path(x).name for x in p["custom"]) or "Yok"),
+                "Korunanlar  ·  " + (", ".join(p["protect"]) or "Yok"),
+                "Başlarken kapatma isteği  ·  " + (", ".join(p["close_apps"]) or "Yok"),
+                "Yeni işlemleri izle  ·  " + ("Açık" if p["watch_apps"] else "Kapalı"),
                 "Askıya alınacaklar  ·  " + (", ".join(p["pause"]) or "Yok"),
                 "FPS  ·  "
                 + (
@@ -313,9 +333,20 @@ class App(QWidget, Views):
         overview.show(self)
 
     def poll(self):
+        if self.isVisible() and not self.isMinimized() and not self.job:
+            self.live_strip.sample()
         self.running = bool(win.game())
         pending = (self.folder / "session.json").exists() and not self.job
         self.pending.setVisible(bool(pending))
+        if (
+            self.recover_at_start
+            and pending
+            and not self.running
+            and QApplication.activeModalWidget() is None
+        ):
+            self.recover_at_start = False
+            self.start("restore")
+            return
         self.badge.setText("●   " + ("CS2 açık" if self.running else "Masaüstü"))
         self.quick_edit.setEnabled(not self.job)
         self.quick.setEnabled(not self.job and not pending and not self.running)
@@ -444,6 +475,10 @@ class App(QWidget, Views):
                     "pause",
                     "custom",
                     "power",
+                    "unpark",
+                    "nv_max",
+                    "usb_awake",
+                    "fast_cores",
                     "warp",
                     "screen",
                 )
@@ -456,9 +491,31 @@ class App(QWidget, Views):
             )
         ):
             return
+        close_approved = False
+        if (
+            action == "play"
+            and p["close_apps"]
+            and (flags is None or flags["background"])
+        ):
+            choice = QMessageBox.question(
+                self,
+                "Oyun öncesi kapatma",
+                ", ".join(p["close_apps"])
+                + "\n\nAçık pencerelerine kapatma isteği gönderilsin mi? Kaydedilmemiş çalışmalar etkilenebilir. Oyun sonunda yeniden açılmazlar. Hayır seçerseniz kapatmadan devam edilir.",
+                QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel,
+                QMessageBox.No,
+            )
+            if choice == QMessageBox.Cancel:
+                return
+            close_approved = choice == QMessageBox.Yes
+            if not close_approved:
+                p["close_apps"] = []
         try:
             self.job = Session(p, self.event_received.emit, self.folder, self.db.active)
             self.job.quick = flags
+            if action in ("attach", "play") and self.folder == ROOT:
+                self.job.guard = recovery.Guard(self.folder)
+            self.job.close_approved = close_approved
         except (ValueError, OSError) as exc:
             QMessageBox.warning(self, "Kurtarma", str(exc))
             return
@@ -467,6 +524,7 @@ class App(QWidget, Views):
             self.job.report.update(options)
         if action == "load":
             self.job.load_options = (region, limit)
+        self.stop_traffic()
         self.job.nic_options = (
             self.mtu_region.currentText() if action == "mtu" else options
         )
@@ -498,6 +556,14 @@ class App(QWidget, Views):
         for i in range(1, 6):
             self.stack.widget(i).setEnabled(False)
         self.stop.setVisible(action in ("play", "measure", "load"))
+        if action in ("play", "attach", "restore"):
+            self.live_steps = {}
+            self.steps_box.show()
+            self.steps_text.setText("Profil hazırlanıyor")
+            self.steps_title.setText("Oturum işlemleri")
+            self.step_meter.setValue(0)
+            if action == "play":
+                self.page(0)
         self.status.setText("Hazırlanıyor…")
         task = self.pool.submit(self.job.run, action)
         task.add_done_callback(
@@ -519,6 +585,21 @@ class App(QWidget, Views):
         self.logs.appendPlainText(time.strftime("%H:%M:%S") + "   " + text)
 
     def receive(self, kind, data):
+        if kind == "step":
+            name, state, detail = data
+            self.live_steps[name] = (state, detail)
+            done = sum(
+                k != "Geri yükleme" and s not in ("Çalışıyor", "Odak bekliyor", "Durdu")
+                for k, (s, _) in self.live_steps.items()
+            )
+            self.step_meter.setValue(done)
+            self.steps_title.setText(
+                f"{name}  ·  {state}" + (f"  /  {detail}" if detail else "")
+            )
+            self.steps_text.setText(
+                "     ".join(f"{k} · {s}" for k, (s, _) in self.live_steps.items())
+            )
+            return
         if kind == "update_download":
             self.finish_update(data)
             return
@@ -586,6 +667,10 @@ class App(QWidget, Views):
                     self.page(0)
             if self.job.active and not self.isVisible():
                 self.reveal()
+            if self.action in ("play", "attach", "restore"):
+                self.steps_title.setText(
+                    "Oturum · " + self.job.report.get("result", "Sonlandı")
+                )
             self.resume_action.setEnabled(False)
             self.job = None
             self.stop.hide()
@@ -595,7 +680,7 @@ class App(QWidget, Views):
                 b.setEnabled(True)
             self.refresh_runs()
             if self.action in ("attach", "play") and not self.error:
-                self.page(7)
+                self.page(0)
             for i in range(1, 6):
                 self.stack.widget(i).setEnabled(True)
             self.refresh_color()
@@ -648,6 +733,7 @@ class App(QWidget, Views):
         if not self.leave():
             e.ignore()
             return
+        self.stop_traffic()
         self.timer.stop()
         self.tray.hide()
         self.pool.shutdown(wait=False)
@@ -656,6 +742,11 @@ class App(QWidget, Views):
 
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
+    if len(sys.argv) == 5 and sys.argv[1] == "--recover-session":
+        token = sys.argv[4]
+        if len(token) == 32 and all(c in "0123456789abcdef" for c in token):
+            recovery.supervise(int(sys.argv[2]), float(sys.argv[3]), token)
+        return
     if (
         len(sys.argv) == 3
         and sys.argv[1] == "--watch"
@@ -669,7 +760,7 @@ def main():
     app.setStyleSheet(STYLE)
     lock = QLockFile(str(ROOT / "app.lock"))
     lock.setStaleLockTime(0)
-    if not lock.tryLock(15000 if sys.argv[1:] == ["--updated"] else 0):
+    if not lock.tryLock(15000 if sys.argv[1:] in (["--updated"], ["--traffic"]) else 0):
         QMessageBox.information(
             None,
             "CSMod",
@@ -682,6 +773,8 @@ def main():
         QMessageBox.critical(None, "CSMod", str(exc))
         return
     window.show()
+    if sys.argv[1:] == ["--traffic"]:
+        window.open_apps()
     app.exec()
     lock.unlock()
 

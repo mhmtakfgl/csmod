@@ -3,7 +3,7 @@
 import json
 import re
 
-from csmod.profiles import valid
+from csmod.profiles import SYSTEM_FLAGS, valid
 from csmod.video import atomic
 
 
@@ -19,6 +19,9 @@ def export_profile(path, name, p):
                 "settings": {
                     **p,
                     "custom": [],
+                    "protect": [],
+                    "close_apps": [],
+                    "watch_apps": False,
                     "display_id": "",
                     "power": "",
                     "screen": p["screen"] and not p["display_id"],
@@ -37,6 +40,11 @@ def import_profile(path, local, modes, warp, color, pm):
     obj = json.loads(path.read_text(encoding="utf-8-sig"))
     if isinstance(obj, dict) and isinstance(obj.get("settings"), dict):
         obj["settings"].setdefault("pause", [])
+        for flag in SYSTEM_FLAGS:
+            obj["settings"].setdefault(flag, False)
+        obj["settings"].setdefault("protect", [])
+        obj["settings"].setdefault("close_apps", [])
+        obj["settings"].setdefault("watch_apps", False)
         obj["settings"].setdefault("power", "")
         obj["settings"].setdefault("custom", [])
         obj["settings"].setdefault("excluded", [])
@@ -56,10 +64,13 @@ def import_profile(path, local, modes, warp, color, pm):
     ):
         raise ValueError("Geçersiz profil değerleri.")
     notes = []
+    if any(p[k] for k in SYSTEM_FLAGS):
+        p.update(dict.fromkeys(SYSTEM_FLAGS, False))
+        notes.append("Donanım deneylerini yerel cihazınızda yeniden seçin.")
     if p["excluded"]:
         notes.append("Ek işlemci seçimlerini bu bilgisayarda yeniden yapın.")
         p["excluded"] = []
-    p["custom"] = []
+    p.update(custom=[], protect=[], close_apps=[], watch_apps=False)
     if p["display_id"]:
         p.update(display_id="", screen=False, color=False)
         notes.append("Ekranı ve renk profilini bu bilgisayarda yeniden seçin.")

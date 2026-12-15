@@ -14,6 +14,8 @@ CSMod ile maçtan önce bölge gecikmelerini ölçebilir, ekran ve güç tercihl
 
 ![Genel bakış ekranında profil, başlatma seçenekleri ve bölge gecikmeleri](docs/images/genel.png)
 
+**2.1.0** ile Genel bakış son oyunun süresini, varsa FPS ölçümünü ve oyun öncesi rota testini gösterir. ICMP değerleri maç pinginden farklı olabilir. Üç tutarlı A/B çifti tamamlandığında aynı sahne için FPS tahmini görünür. Bölge analizi, Windows ve GPU seçenekleri, oturum kurtarma ve kare süresi grafikleri için [kılavuza](KILAVUZ.md) bak.
+
 ## İlk maçtan önce
 
 1. Windows x64 bilgisayarında yukarıdaki **CSMod.exe indir** bağlantısını aç. Dosyayı çalıştır. Python kurman gerekmez.
@@ -24,7 +26,7 @@ CSMod ile maçtan önce bölge gecikmelerini ölçebilir, ekran ve güç tercihl
 
 ## Maç sırasında arka plan uygulamalarını yönet
 
-**Performans → Uygulamalar** bölümünde bir uygulama seç. **Önceliği düşür** veya **Askıya al** seçeneğini kaydet. Askıya alınan uygulamalar oyun bitince devam eder. Daha erken devam ettirmek için sistem tepsisindeki CSMod simgesine sağ tıkla ve **Askıdaki uygulamaları devam ettir** seçeneğini kullan.
+**Performans → Uygulamalar** bölümünde bir uygulama seç. CPU, bellek, G/Ç, TCP bağlantı sayısı ve uygulama başına indirme ve yükleme hızlarını karşılaştır. Trafik ölçümü yönetici izni gerektirebilir. **Koru**, **Önceliği düşür**, **Askıya al** veya **Başlarken kapat** seçeneklerinden birini kaydet. Kapatma her başlatmada ayrı onay ister. Askıya alınan uygulamalar oyun bitince devam eder. Daha erken devam ettirmek için sistem tepsisindeki CSMod simgesine sağ tıkla ve **Askıdaki uygulamaları devam ettir** seçeneğini kullan.
 
 [![Çalışan uygulamalar ve oyun için seçilebilen işlemler](docs/images/uygulamalar.png)](KILAVUZ.md#uygulamalar)
 

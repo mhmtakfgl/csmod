@@ -108,3 +108,88 @@ def adjusted(live, previous):
         return live
     count, cost = live
     return count, cost + max(-1.25, min(1.25, (st.median(previous) - cost) * 0.15))
+
+
+def recent(records, now):
+    """One observation per route per run, newest first."""
+    seen = set()
+    for row in sorted(records, key=lambda r: r["ts"], reverse=True):
+        key = row["route"]
+        if (
+            row["busy"]
+            or key in ("Belirsiz", "WARP ?")
+            or not 0 <= now - row["ts"] < 7 * 86400
+        ):
+            continue
+        pair = (key, row.get("run") or int(row["ts"] // 120))
+        if pair in seen:
+            continue
+        seen.add(pair)
+        yield row
+
+
+def regional(records, index, now, jitter=8, replies=10):
+    groups = {}
+    for r in recent(records, now):
+        groups.setdefault(r["route"], []).append(r)
+    result = []
+    for route, group in groups.items():
+        group = group[:20]
+        rows = [r["rows"][index] for r in group]
+        valid = [(m, j, n) for m, j, n in rows if m is not None and j is not None]
+        ok = sum(stable(row, jitter, replies) for row in rows)
+        loss = 100 * (1 - sum(row[2] for row in rows) / (12 * len(rows)))
+        spikes = [
+            r["spikes"][index]
+            for r in group
+            if isinstance(r.get("spikes"), list)
+            and len(r["spikes"]) == 8
+            and isinstance(r["spikes"][index], int)
+        ]
+        eligible = len(rows) >= 3 and ok / len(rows) >= 0.75
+        med = st.median(m for m, j, n in valid) if valid else None
+        jit = st.median(j for m, j, n in valid) if valid else None
+        cost = (
+            med + jit + loss * 0.48 + (sum(spikes) / len(spikes) * 3 if spikes else 0)
+            if eligible
+            else float("inf")
+        )
+        result.append(
+            {
+                "route": route,
+                "ms": med,
+                "jitter": jit,
+                "loss": loss,
+                "total": len(rows),
+                "stable": ok,
+                "eligible": eligible,
+                "cost": cost,
+                "spikes": sum(spikes) if spikes else None,
+            }
+        )
+    return sorted(result, key=lambda d: (d["cost"], -d["stable"], d["route"]))
+
+
+def attempt_limit(records, p, now):
+    """Only shorten retries after repeated paired live observations."""
+    limit = p["attempts"]
+    if not p["memory"] or limit < 2:
+        return limit
+    runs = {}
+    for r in recent(records, now):
+        if not r.get("run"):
+            continue
+        score = rank(r["rows"], p["ping"], p["jitter"], p["replies"])
+        if score:
+            runs.setdefault(r["run"], {})[r["route"]] = score
+    comparisons = []
+    for run in runs.values():
+        if "Normal" in run and any(k.startswith("WARP ") for k in run):
+            comparisons.append(
+                any(
+                    better(run["Normal"], s, p["margin"])
+                    for k, s in run.items()
+                    if k.startswith("WARP ")
+                )
+            )
+    return 1 if len(comparisons) >= 5 and not any(comparisons[:5]) else limit

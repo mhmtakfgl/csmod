@@ -4,6 +4,8 @@ import time
 import uuid
 from itertools import pairwise
 
+from csmod.network.probes import NODES
+from csmod.network.selection import stable
 from csmod.usage import describe
 from csmod.video import atomic
 
@@ -78,8 +80,29 @@ def render(r):
         lines.append(f"CS2 açılışı   {r['launch']} sn")
     if "elapsed" in r:
         lines.append(f"Oyun süresi   {r['elapsed'] // 60} dk {r['elapsed'] % 60} sn")
+    if r.get("route_delta"):
+        lines.extend([r["route_delta"], "Maç pingi ölçülmedi."])
     if "restore" in r:
         lines.append("Geri yükleme   " + r["restore"])
+    lines.extend(r.get("system_before", []))
+    if r.get("steps"):
+        lines.append("Oturum adımları")
+        for name, (state, detail) in r["steps"].items():
+            lines.append(f"  {name}  ·  {state}  {detail}")
+    if r.get("audit"):
+        lines.append("Kontrol  /  Önce → Hedef → Son")
+
+        def show(v):
+            if v is None:
+                return "—"
+            if isinstance(v, bool):
+                return "Açık" if v else "Kapalı"
+            return str(v)
+
+        for name, before, applied, final, result in r["audit"]:
+            lines.append(
+                f"  {name}   {show(before)} → {show(applied)} → {show(final)}   ·   {result}"
+            )
     if r.get("changed"):
         lines.append("Oturumda değiştirilenler   " + ", ".join(r["changed"]))
     if "display" in r:
@@ -111,6 +134,10 @@ def render(r):
         if "p99" in f:
             lines.append(
                 f"P99  {f['p99']} ms     {f['frames']} kare  /  {f['seconds']} sn"
+            )
+        if "stalls" in f:
+            lines.append(
+                f"Medyan sürenin iki katını aşan kareler   {f['stalls']} / {f['frames']}"
             )
         if r.get("interrupted"):
             lines.append(
@@ -259,3 +286,36 @@ def advice(records, selected):
         summary
         + "Üçer koşuda belirgin ve tutarlı bir üstünlük yok. CPU 0 ayarını değiştirmek için yeterli kanıt bulunamadı."
     )
+
+
+def route_delta(run, history):
+    key = run.get("network_run")
+    samples = [
+        r
+        for r in history
+        if r.get("run") == key and (key or run["ts"] <= r["ts"] <= run["ts"] + 180)
+    ]
+    if len(samples) < 2:
+        return ""
+    first, last = samples[-1], samples[0]
+    if (
+        first["busy"]
+        or last["busy"]
+        or first["route"] == last["route"]
+        or last["route"] != run.get("route")
+        or "Belirsiz" in (first["route"], last["route"])
+        or first["label"] not in ("Normal", "Mevcut WARP")
+        or not key
+        and last["label"] not in ("Doğrulama", "Normal doğrulama")
+    ):
+        return ""
+    pairs = [
+        (b[0], a[0], name)
+        for a, b, name in zip(first["rows"], last["rows"], NODES)
+        if stable(a) and stable(b)
+    ]
+    if len(pairs) < 2:
+        return ""
+    end, start, name = min(pairs)
+    diff = st.median(b - a for b, a, _ in pairs)
+    return f"Oyun öncesi ICMP testi · {first['route']} → {last['route']} · En hızlı {name} {start:g} → {end:g} ms ({end - start:+g} ms) · {len(pairs)} bölge ortancası {diff:+g} ms"

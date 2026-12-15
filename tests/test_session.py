@@ -45,6 +45,142 @@ class Sessions(unittest.TestCase):
         self.assertTrue(self.state["WARP"])
         self.assertEqual(list(s.j.entries), ["WARP"])
 
+    def test_late_process_and_resume(self):
+        import psutil
+
+        s = Session(
+            dict(DEFAULT, pause=["Spotify.exe"], watch_apps=True), Mock(), self.folder
+        )
+        s.optional = Mock()
+        proc = Mock(pid=11)
+        proc.info = {"name": "Spotify.exe"}
+        proc.name.return_value = "Spotify.exe"
+        proc.username.return_value = psutil.Process().username()
+        proc.create_time.return_value = 2.0
+        with patch("csmod.session.psutil.process_iter", return_value=[proc]):
+            s.pause_apps()
+            s.pause_apps()
+            s.optional.assert_called_once()
+            proc.pid = 12
+            s.pause_apps()
+            self.assertEqual(s.optional.call_count, 2)
+            s.resume_apps()
+            proc.pid = 13
+            s.pause_apps()
+            self.assertEqual(s.optional.call_count, 2)
+
+    def test_close_is_once_and_opt_in(self):
+        s = Session(dict(DEFAULT, close_apps=["Spotify.exe"]), Mock(), self.folder)
+        proc = Mock()
+        proc.info = {"name": "Spotify.exe"}
+        with (
+            patch("csmod.session.psutil.process_iter", return_value=[proc]),
+            patch.object(win, "request_close", return_value=1) as close,
+        ):
+            s.close_selected()
+            close.assert_not_called()
+            s.close_approved = True
+            s.close_selected()
+            s.close_selected()
+            close.assert_called_once_with([proc], "Spotify.exe")
+
+    def test_watch_follows_session(self):
+        for attached, enabled in ((False, True), (True, True), (False, False)):
+            s = Session(
+                dict(DEFAULT, watch_apps=enabled, pause=["Spotify.exe"]),
+                Mock(),
+                self.folder,
+            )
+            s.monitor = Mock()
+            s.apply_priorities = Mock()
+            s.pause_apps = Mock()
+            s.cpu = Mock()
+            game = Mock(pid=1234)
+            with (
+                patch.object(win, "game", side_effect=[game, game, game, None]),
+                patch("csmod.session.time.monotonic", side_effect=[0, 1, 3, 8, 22]),
+                patch("csmod.session.time.sleep"),
+            ):
+                s.follow(attached)
+            self.assertEqual(
+                s.apply_priorities.call_count, int(enabled and not attached)
+            )
+            self.assertEqual(
+                s.pause_apps.call_count, 0 if attached else 1 + int(enabled)
+            )
+
+    def test_protected_service(self):
+        s = Session(
+            dict(DEFAULT, protect=["Everything.exe"], services=["Everything"]),
+            Mock(),
+            self.folder,
+        )
+        with patch("csmod.session.psutil.win_service_get") as service:
+            s.background()
+            service.assert_not_called()
+
+    def test_interrupted_session_owner_only(self):
+        from csmod.recovery import recover_orphan
+        from csmod.reports import load
+
+        self.j.owner = "first"
+        self.j.set("NVIDIA", 77)
+        recover_orphan(self.folder, "second")
+        self.assertEqual(self.state["NVIDIA"], 77)
+        with patch.object(win, "game", return_value=True):
+            recover_orphan(self.folder, "first")
+        self.assertEqual(self.state["NVIDIA"], 77)
+        recover_orphan(self.folder, "first")
+        self.assertEqual(self.state["NVIDIA"], 60)
+        self.assertEqual(
+            load(self.folder)[0]["audit"][0], ["NVIDIA", 60, 77, 60, "Doğrulandı"]
+        )
+
+    def test_restore_readback(self):
+        from csmod.recovery import retry
+
+        self.j.set("NVIDIA", 75)
+        with patch("csmod.journal.write") as write, patch("csmod.recovery.time.sleep"):
+            self.assertFalse(retry(self.j, Mock()))
+            self.assertEqual(write.call_count, 3)
+        self.assertEqual(self.j.audit["NVIDIA"][-1], "Bekliyor")
+        self.assertTrue(self.j.path.exists())
+        self.assertTrue(self.j.restore(Mock()))
+
+    def test_interrupted_launch_audit(self):
+        s = Session(dict(DEFAULT, warp=True), Mock(), self.folder)
+        with (
+            patch.object(s.net, "optimize", side_effect=lambda change: change(True)),
+            patch("os.startfile", side_effect=OSError("stop")),
+        ):
+            s.run("play")
+        self.assertEqual(s.report["steps"]["CS2"][0], "Durdu")
+        self.assertEqual(s.report["steps"]["Geri yükleme"][0], "Tamam")
+        self.assertIn(["WARP", False, True, False, "Doğrulandı"], s.report["audit"])
+
+    def test_hardware_session_rollback(self):
+        from csmod import system_options
+
+        self.assertEqual(system_options.efficient_indices({0: 1, 1: 1}), [])
+        self.assertEqual(system_options.efficient_indices({0: 1, 1: 1, 2: 0}), [2])
+        self.state.update(
+            {"GPU gücü": ["inherited", 5], "parking@plan": 4, "usb@plan": 1}
+        )
+        original = self.state.copy()
+        s = Session(
+            dict(DEFAULT, unpark=True, usb_awake=True, nv_max=True), Mock(), self.folder
+        )
+        with (
+            patch("csmod.session.psutil.sensors_battery", return_value=None),
+            patch.object(win, "power", return_value="plan"),
+        ):
+            s.system_tuning()
+        self.assertEqual(self.state["parking@plan"], 100)
+        self.assertEqual(self.state["usb@plan"], 0)
+        self.assertEqual(self.state["GPU gücü"], ["user", 1])
+        self.assertTrue(s.j.restore(Mock()))
+        self.assertEqual(self.state, original)
+
     def test_recovery(self):
         self.j.set("WARP", True)
         self.j.set("NVIDIA", 75)

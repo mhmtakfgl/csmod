@@ -4,15 +4,11 @@ import time
 from pathlib import Path
 
 import psutil
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (
-    QFileDialog,
     QFrame,
     QGridLayout,
-    QListWidget,
-    QListWidgetItem,
-    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QScrollArea,
@@ -22,13 +18,16 @@ from PySide6.QtWidgets import (
 )
 
 from csmod import benchmark, updates
+from csmod import system_options as system
 from csmod import windows as win
 from csmod.analysis_page import Analysis
+from csmod.apps import Applications
+from csmod.charts import LiveStrip
 from csmod.graphics import Graphics
-from csmod.network import nic
+from csmod.network import nic, selection
 from csmod.network.loadtest import LIMITS
 from csmod.network.probes import NODES, Network
-from csmod.profiles import APPS, PAUSABLE, SERVICES, custom_allowed
+from csmod.profiles import SERVICES
 from csmod.theme import (
     DIM,
     MINT,
@@ -65,7 +64,7 @@ class ArenaBanner(QWidget):
         painter = QPainter(self)
         painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         clip = QPainterPath()
-        clip.addRoundedRect(self.rect(), 4, 4)
+        clip.addRoundedRect(self.rect(), 2, 2)
         painter.setClipPath(clip)
         painter.fillRect(self.rect(), Qt.black)
         if not self.art.isNull():
@@ -82,12 +81,12 @@ class ArenaBanner(QWidget):
         painter.end()
 
 
-class Views(Analysis):
+class Views(Analysis, Applications):
     def build(self):
         root = layout(self, gap=0)
         sidebar = QFrame()
         sidebar.setObjectName("side")
-        sidebar.setFixedWidth(207)
+        sidebar.setFixedWidth(202)
         root.addWidget(sidebar)
         side = layout(sidebar, True, 13, 4)
         brand = layout(gap=8)
@@ -98,16 +97,25 @@ class Views(Analysis):
         brand.addStretch()
         side.addSpacing(5)
         side.addLayout(brand)
-        side.addSpacing(14)
+        side.addSpacing(8)
         side.addWidget(label("  AKTİF PROFİL", 11, DIM, 700))
         self.profiles = Choice()
         self.profiles.activated.connect(self.select)
         side.addWidget(self.profiles)
         self.manager = button("Profilleri yönet", self.manage, "flat")
         side.addWidget(self.manager)
-        side.addSpacing(9)
+        side.addSpacing(3)
         self.nav = []
         for i, title in enumerate(PAGES):
+            if i in (0, 3, 6):
+                section = label(
+                    {0: "  OTURUM", 3: "  YAPILANDIRMA", 6: "  ANALİZ"}[i],
+                    10,
+                    "#8792ac",
+                    700,
+                )
+                section.setFixedHeight(22)
+                side.addWidget(section)
             b = button(title, lambda i=i: self.page(i), "nav", ICONS[i])
             b.setCheckable(True)
             side.addWidget(b)
@@ -117,12 +125,14 @@ class Views(Analysis):
         side.addWidget(self.pending)
         self.pending.hide()
         side.addWidget(label("  CSMOD    /    " + updates.VERSION, 11, "#71879e", 650))
-        body = layout(vertical=True, pad=22, gap=12)
+        body = layout(vertical=True, pad=20, gap=9)
         root.addLayout(body, 1)
         top = layout()
         self.heading = label("", 21, "#f1f6ff", 700)
         top.addWidget(self.heading)
         top.addStretch()
+        self.live_strip = LiveStrip()
+        top.addWidget(self.live_strip)
         self.badge = label("", 13, MINT, 600)
         top.addWidget(self.badge)
         self.saved = button("Kaydet", self.save, "", "save")
@@ -173,9 +183,11 @@ class Views(Analysis):
         self.page(0)
 
     def page(self, i):
+        if i != 2 and hasattr(self, "traffic"):
+            self.stop_traffic()
         self.stack.setCurrentIndex(i)
         self.saved.setVisible(i not in (4, 7))
-        if i == 2:
+        if i == 2 and self.tabs_by_page[2][1].isChecked():
             self.refresh_apps()
         if i == 7:
             self.refresh_runs()
@@ -199,12 +211,21 @@ class Views(Analysis):
             b.setChecked(j == i)
             b.setIcon(icon(ICONS[j], MINT if i == j else DIM))
 
+    def open_apps(self):
+        self.page(2)
+        self.tabs_by_page[2][1].click()
+
     def overview(self):
         banner = ArenaBanner()
         self.box.addWidget(banner)
         title = layout(banner, vertical=True, pad=16, gap=3)
-        title.addWidget(label("COUNTER-STRIKE  2", 11, "#FFD633", 700))
-        self.headline = label("", 23, "#f5faff", 650)
+        profile_line = layout(gap=12)
+        profile_line.addWidget(label("COUNTER-STRIKE  2", 11, "#FFD633", 700))
+        self.rule_count = label("", 12, "#ded7fa", 600)
+        profile_line.addWidget(self.rule_count)
+        profile_line.addStretch()
+        title.addLayout(profile_line)
+        self.headline = label("", 25, "#f5faff", 650)
         title.addWidget(self.headline)
         title.addSpacing(5)
         line = layout()
@@ -224,7 +245,14 @@ class Views(Analysis):
         self.launch = button("Profille başlat", lambda: self.start("play"))
         line.addWidget(self.launch)
         line.addWidget(button("Sistem ve profil", self.preview))
+        line.addWidget(button("Uygulamalar", self.open_apps))
         line.addStretch()
+        line = layout()
+        self.box.addLayout(line)
+        self.benefit = label("", 13, MINT, 600)
+        self.benefit.setWordWrap(True)
+        line.addWidget(self.benefit, 1)
+        line.addWidget(button("Raporlar", lambda: self.page(7), "flat", "arrow"))
         grid = QGridLayout()
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(2)
@@ -251,9 +279,27 @@ class Views(Analysis):
                 sub.setText("Windows  ·  " + win.current())
         for col, weight in [(1, 2), (2, 3), (3, 3)]:
             grid.setColumnStretch(col, weight)
+        self.steps_box = QFrame()
+        steps = layout(self.steps_box, True, 0, 5)
+        self.steps_title = label("Optimizasyon", 15, MINT, 650)
+        self.steps_title.setWordWrap(True)
+        steps.addWidget(self.steps_title)
+        self.step_meter = QProgressBar()
+        self.step_meter.setTextVisible(False)
+        self.step_meter.setFixedHeight(5)
+        self.step_meter.setRange(0, 6)
+        self.step_meter.setStyleSheet(
+            "QProgressBar{background:#2b2d3a;border:none}QProgressBar::chunk{background:#bca8ff}"
+        )
+        steps.addWidget(self.step_meter)
+        self.steps_text = label("", 13, DIM)
+        self.steps_text.setWordWrap(True)
+        steps.addWidget(self.steps_text)
+        self.box.addWidget(self.steps_box)
+        self.steps_box.hide()
         box = panel(self.box, pad=12, gap=8)
         line = layout()
-        line.addWidget(label("Bölge gecikmeleri", 16, "#e9f2ff", 650))
+        line.addWidget(label("Bölge testi · ICMP", 16, "#e9f2ff", 650))
         self.timestamp = label("Henüz ölçülmedi", 12, DIM)
         line.addWidget(self.timestamp)
         line.addStretch()
@@ -291,7 +337,7 @@ class Views(Analysis):
                 table.addWidget(cell, row, col)
             bar = QProgressBar()
             bar.setTextVisible(False)
-            bar.setFixedHeight(4)
+            bar.setFixedHeight(5)
             bar.setRange(0, 150)
             bar.setValue(0)
             table.addWidget(bar, row, 2)
@@ -313,6 +359,8 @@ class Views(Analysis):
             for i, (b, panel_widget) in enumerate(zip(buttons, panels, strict=True)):
                 b.setChecked(i == which)
                 panel_widget.setVisible(i == which)
+            if page == 2 and which != 1 and hasattr(self, "traffic"):
+                self.stop_traffic()
             if page == 2 and which == 1:
                 self.refresh_apps()
 
@@ -382,7 +430,7 @@ class Views(Analysis):
         self.section.addLayout(line)
 
     def network(self):
-        self.tabs("Bağlantı testleri", "Rota seçimi", "Ağ kartı")
+        self.tabs("Bağlantı testleri", "Rota seçimi", "Ağ kartı", "Bölge analizi")
         self.group("Yük altında gecikme")
         note = label(
             "Steam bölgesine medyan ping ölçülür. Parantezde başlangıca göre fark gösterilir. Tek bağlantı hattı tamamen doldurmayabilir.",
@@ -452,6 +500,9 @@ class Views(Analysis):
         line.addWidget(self.cards, 1)
         line.addWidget(self.scan_btn)
         self.section.addLayout(line)
+        self.card_tip = label("", 13, MINT)
+        self.card_tip.setWordWrap(True)
+        self.section.addWidget(self.card_tip)
         self.nic_rows = {}
         for key, title in nic.OPTIONS.items():
             line = layout()
@@ -496,12 +547,12 @@ class Views(Analysis):
         self.row(
             "memory",
             "Geçmişi hesaba kat",
-            "Son 7 günün aynı rota ölçümleri, yoğun trafik hariç.",
+            "Son 7 günün sakin ölçümlerini kullanır. Son 5 karşılaştırmada WARP avantaj sağlamadıysa tek deneme yapar.",
         )
         self.group("Kararlılık ve doğrulama")
         self.row(
             "attempts",
-            "WARP deneme sayısı",
+            "En fazla WARP denemesi",
             "İyileşme ikinci bir ölçümle doğrulanır.",
             (1, 4, ""),
         )
@@ -524,6 +575,65 @@ class Views(Analysis):
             (1, 20, " puan"),
         )
 
+        self.tab_section(3)
+        self.group("Rota karşılaştırması  /  son 7 gün")
+        line = layout()
+        self.route_region = Choice()
+        self.route_region.addItems(NODES)
+        self.route_region.currentIndexChanged.connect(self.regional_view)
+        line.addWidget(self.route_region, 1)
+        line.addWidget(button("Geçmişi yenile", self.readings))
+        self.section.addLayout(line)
+        self.route_tip = label("", 14, MINT)
+        self.route_tip.setWordWrap(True)
+        self.section.addWidget(self.route_tip)
+        self.route_rows = QPlainTextEdit()
+        self.route_rows.setReadOnly(True)
+        self.route_rows.setMinimumHeight(190)
+        self.section.addWidget(self.route_rows)
+        desc = label(
+            "Öneri için rota başına en az 3 ölçüm ve %75 kararlılık gerekir. Yoğun trafik ve aynı oturumdaki tekrarlar hariçtir. Sıçrama, medyandan en az 20 ms yüksek yanıttır. Yanıtsız ping, oyun içi paket kaybını doğrudan göstermez. Bu ekran bağlantıyı değiştirmez.",
+            13,
+            DIM,
+        )
+        desc.setWordWrap(True)
+        self.section.addWidget(desc)
+
+    def regional_view(self, *args):
+        if not hasattr(self, "data"):
+            return
+        idx = self.route_region.currentIndex()
+        scores = selection.regional(
+            self.data,
+            idx,
+            time.time(),
+            self.controls["jitter"].value(),
+            self.controls["replies"].value(),
+        )
+        candidates = [d for d in scores if d["eligible"]]
+        tip = "Karşılaştırma için en az iki rotada yeterli ölçüm bekleniyor."
+        if len(candidates) >= 2:
+            best = candidates[0]
+            if best["ms"] > self.controls["ping"].value():
+                tip = "En iyi puanlı rota ping sınırının üzerinde."
+            elif candidates[1]["cost"] - best["cost"] < self.controls["margin"].value():
+                tip = "Puan farkı küçük · mevcut bağlantıyı koruyun."
+            else:
+                tip = f"Geçmişte en iyi sonuç · {best['route']}   /   {best['ms']:g} ms medyan"
+        self.route_tip.setText(tip)
+        lines = ["Rota         Ping    Jitter   Yanıtsız   Sıçrama   Kararlı"]
+        for d in scores:
+
+            def ms(v):
+                return f"{v:g}" if v is not None else "—"
+
+            lines.append(
+                f"{d['route']:<12} {ms(d['ms']):>5}   {ms(d['jitter']):>6}   %{d['loss']:>5.1f}   {ms(d['spikes']):>6}     {d['stable']}/{d['total']}"
+            )
+        self.route_rows.setPlainText(
+            "\n".join(lines) if scores else "Bu bölgede henüz uygun ölçüm yok."
+        )
+
     def set_cards(self, devices):
         selected = self.cards.currentData() or {}
         self.cards.clear()
@@ -541,6 +651,21 @@ class Views(Analysis):
 
     def show_card(self, *_):
         d = self.cards.currentData()
+        tips = []
+        if d:
+            if d["flags"].get("RSS") is False:
+                tips.append(
+                    "RSS kapalı. Çok çekirdekli sistemde açık durumu karşılaştırın."
+                )
+            if any(d["flags"].get(k) for k in ("*EEE", "*AdvancedEEE")):
+                tips.append(
+                    "Ethernet güç tasarrufu açık. Gecikme sıçramalarında kapalı durumu deneyebilirsiniz."
+                )
+            if d["flags"].get("*InterruptModeration"):
+                tips.append(
+                    "Kesme yönetimini değiştirirken CPU yükünü ve jitter değerini birlikte karşılaştırın."
+                )
+        self.card_tip.setText(" ".join(tips))
         for key, (label_widget, btn) in self.nic_rows.items():
             btn.setEnabled(False)
             btn.setText("Değiştir")
@@ -560,7 +685,7 @@ class Views(Analysis):
             btn.setEnabled(True)
 
     def performance(self):
-        self.tabs("İşlemci ve güç", "Uygulamalar", "Askıya alma", "Hizmetler")
+        self.tabs("İşlemci ve güç", "Uygulamalar", "Hizmetler", "Windows ve GPU")
         self.group(f"İşlemci  /  {psutil.cpu_count() or 1} mantıksal işlemci")
         self.row(
             "cpu",
@@ -628,279 +753,128 @@ class Views(Analysis):
         desc.setWordWrap(True)
         self.section.addWidget(desc)
         self.tab_section(1)
-        self.group("Çalışan arka plan uygulamaları")
-        self.custom_apps = Choice()
-        self.custom_apps.setSizeAdjustPolicy(
-            Choice.AdjustToMinimumContentsLengthWithIcon
+        self.build_apps()
+        self.tab_section(2)
+        self.group("Hizmetleri geçici durdur")
+        note = "Yönetici gerekir. Windows araması ve Xbox işlevleri etkilenebilir. Başlangıç türleri korunur."
+        desc = label(note, 13, DIM)
+        desc.setWordWrap(True)
+        self.section.addWidget(desc)
+        grid = QGridLayout()
+        self.section.addLayout(grid)
+        self.lists["services"] = {}
+        captions = {
+            "WSearch": "Windows Arama",
+            "XblAuthManager": "Xbox kimlik doğrulama",
+            "XblGameSave": "Xbox oyun kayıtları",
+            "XboxNetApiSvc": "Xbox ağı",
+            "MapsBroker": "Çevrimdışı haritalar",
+            "PhoneSvc": "Telefon hizmeti",
+        }
+        for i, name in enumerate(SERVICES):
+            w = Toggle()
+            w.setAccessibleName(name)
+            w.toggled.connect(self.changed)
+            self.lists["services"][name] = w
+            text = label(captions.get(name, name), 14)
+            text.setToolTip(name + " · " + note)
+            w.setToolTip(name + " · " + note)
+            r, c = divmod(i, 2)
+            grid.addWidget(w, r, c * 2)
+            grid.addWidget(text, r, c * 2 + 1)
+            grid.setColumnStretch(c * 2 + 1, 1)
+
+        self.tab_section(3)
+        self.group("Windows tercihleri")
+        self.health = label(
+            "Durumu okumak için Kontrol et düğmesini kullanın.", 13, DIM
         )
-        self.custom_apps.setPlaceholderText("Özel uygulama eklenmedi")
-        self.custom_apps.currentIndexChanged.connect(
-            lambda i: self.custom_apps.setToolTip(self.custom_apps.itemData(i) or "")
-        )
-        row = layout()
-        row.addWidget(self.custom_apps, 1)
-        row.addWidget(button("EXE ekle", self.add_app))
-        row.addWidget(button("Kaldır", self.remove_app))
+        self.health.setWordWrap(True)
+        self.section.addWidget(self.health)
+        row = layout(gap=5)
+        row.addWidget(button("Kontrol et", self.inspect_system, "primary"))
+        for title, uri in (
+            ("Oyun Modu", "gaming-gamemode"),
+            ("HAGS", "display-advancedgraphics"),
+            ("Kayıt", "gaming-gamedvr"),
+            ("Bildirimler", "notifications"),
+            ("Başlangıç", "startupapps"),
+        ):
+            row.addWidget(button(title, lambda u=uri: os.startfile("ms-settings:" + u)))
         self.section.addLayout(row)
-        desc = label(
-            "Eklenen uygulamaların önceliği oyun boyunca düşürülür. Dosya yolları yalnız bu bilgisayarda kalır.",
+        self.group("Deneysel oturum ayarları")
+        info = label(
+            "Güç seçenekleri yalnızca prizdeyken, CSMod üzerinden başlatılan oturumda uygulanır. Isı ve güç tüketimi artabilir. Tek tek deneyin. Windows düğmeleri sistem ayarlarını açar.",
             13,
             DIM,
         )
-        desc.setWordWrap(True)
-        self.section.addWidget(desc)
-        self.cpu_timer = QTimer(self)
-        self.cpu_timer.setSingleShot(True)
-        self.cpu_timer.timeout.connect(self.app_usage)
-        self.app_stats = QListWidget()
-        self.app_stats.setObjectName("running")
-        self.app_stats.setAccessibleName("Çalışan uygulamalar")
-        self.app_stats.setFixedHeight(122)
-        self.app_stats.currentRowChanged.connect(self.sync_running)
-        self.section.addWidget(self.app_stats)
-        meter = layout()
-        self.lower_btn = button(
-            "Önceliği düşür", lambda: self.choose_running("background")
+        info.setWordWrap(True)
+        self.section.addWidget(info)
+        low = system.efficient_indices(system.cores())
+        self.row(
+            "fast_cores",
+            "Yüksek performanslı çekirdekleri kullan",
+            "CS2 için düşük sınıftaki mantıksal işlemciler hariç tutulur."
+            if low
+            else "Bu cihazda farklı işlemci sınıfları algılanmadı.",
         )
-        self.pause_btn = button("Askıya al", lambda: self.choose_running("pause"))
-        self.clear_btn = button("Seçimi kaldır", lambda: self.choose_running(None))
-        self.close_btn = button("Şimdi kapat", self.close_running)
-        for b in (self.lower_btn, self.pause_btn, self.clear_btn, self.close_btn):
-            meter.addWidget(b)
-            b.setEnabled(False)
-        meter.addStretch()
-        meter.addWidget(button("Yenile", self.refresh_apps))
-        self.section.addLayout(meter)
-        self.section.addWidget(
-            label(
-                "Oyun için bir işlem seçip Kaydet’e basın. “Şimdi kapat” hemen uygulanır ve geri alınmaz.",
-                13,
-                DIM,
-            )
+        self.controls["fast_cores"].setEnabled(bool(low))
+        self.row(
+            "unpark",
+            "Çekirdek parkını sınırla",
+            "Etkin planda prizdeki en düşük aktif çekirdek yüzdesini 100 yapar.",
         )
-        for key, title, note, items in [
-            (
-                "background",
-                "Arka plan önceliğini azalt",
-                "Askıya alma seçildiğinde aynı uygulamanın öncelik anahtarı kapanır. Oyun bitince önceki öncelik geri yüklenir.",
-                APPS,
-            ),
-            (
-                "pause",
-                "Oyun boyunca askıya al",
-                "CS2 açıldığında seçilen uygulamalar donar. İndirme ve görüşmeler kesilebilir.\nOyun çıkışında otomatik veya sistem tepsisinden elle devam ettirebilirsiniz.",
-                PAUSABLE,
-            ),
-            (
-                "services",
-                "Hizmetleri geçici durdur",
-                "Yönetici gerekir. Windows araması ve Xbox işlevleri etkilenebilir. Başlangıç türleri korunur.",
-                SERVICES,
-            ),
-        ]:
-            self.tab_section({"background": 1, "pause": 2, "services": 3}[key])
-            self.group(title)
-            desc = label(note, 13, DIM)
-            desc.setWordWrap(True)
-            self.section.addWidget(desc)
-            grid = QGridLayout()
-            self.section.addLayout(grid)
-            self.lists[key] = {}
-            for i, name in enumerate(items):
-                w = Toggle()
-                w.setAccessibleName(name)
-                if key in ("pause", "background"):
-                    other = "background" if key == "pause" else "pause"
-                    w.toggled.connect(
-                        lambda checked, k=other, n=name: self.exclusive_app(
-                            checked, k, n
+        self.row(
+            "usb_awake",
+            "USB seçmeli askıya almayı kapat",
+            "Etkin planda USB güç tasarrufunu geçici olarak kapatır.",
+        )
+        self.row(
+            "nv_max",
+            "NVIDIA maksimum performans",
+            "Yalnızca mevcut CS2 sürücü profilini etkiler. Sürücü yazma izni gerektirebilir.",
+        )
+
+    def inspect_system(self):
+        try:
+            lines = system.diagnostics()
+            plan = win.power()
+            for key, title in (
+                ("parking", "En az aktif çekirdek"),
+                ("usb", "USB seçmeli askıya alma"),
+            ):
+                try:
+                    value = system.power_option(key + "@" + plan)
+                    lines.append(
+                        title
+                        + "  ·  "
+                        + (
+                            f"%{value}"
+                            if key == "parking"
+                            else "Açık"
+                            if value
+                            else "Kapalı"
                         )
                     )
-                w.toggled.connect(self.changed)
-                self.lists[key][name] = w
-                captions = {
-                    "PhoneExperienceHost.exe": "Telefon Bağlantısı",
-                    "EpicGamesLauncher.exe": "Epic Games",
-                    "msedge.exe": "Microsoft Edge",
-                    "ms-teams.exe": "Teams",
-                    "GoogleDriveFS.exe": "Google Drive",
-                    "RiotClientServices.exe": "Riot Client",
-                    "EADesktop.exe": "EA",
-                    "UbisoftConnect.exe": "Ubisoft Connect",
-                    "WSearch": "Windows Arama",
-                    "XblAuthManager": "Xbox kimlik doğrulama",
-                    "XblGameSave": "Xbox oyun kayıtları",
-                    "XboxNetApiSvc": "Xbox ağı",
-                    "MapsBroker": "Çevrimdışı haritalar",
-                    "PhoneSvc": "Telefon hizmeti",
-                    "brave.exe": "Brave",
-                    "wallpaper64.exe": "Wallpaper Engine",
-                    "webwallpaper64.exe": "Wallpaper Engine · Web",
-                    "SpotifyLauncher.exe": "Spotify başlatıcısı",
-                    "WhatsApp.Root.exe": "WhatsApp",
-                }
-                text = label(captions.get(name, name.removesuffix(".exe")), 14)
-                text.setToolTip(name + " · " + note)
-                w.setToolTip(name + " · " + note)
-                cols = 3 if key == "background" else 2
-                r, c = divmod(i, cols)
-                grid.addWidget(w, r, c * 2)
-                grid.addWidget(text, r, c * 2 + 1)
-                grid.setColumnStretch(c * 2 + 1, 1)
-
-    def add_app(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Uygulamayı seç", "", "Programlar (*.exe)"
-        )
-        if not path:
-            return
-        path = os.path.normpath(path)
-        if not custom_allowed(path) or self.custom_apps.count() >= 32:
-            QMessageBox.information(
-                self,
-                "Uygulama",
-                "Hazır listedeki uygulamalar, Windows ve oyun bileşenleri eklenemez. En fazla 32 dosya seçilebilir.",
-            )
-            return
-        for i in range(self.custom_apps.count()):
-            if os.path.normcase(self.custom_apps.itemData(i)) == os.path.normcase(path):
-                self.custom_apps.setCurrentIndex(i)
-                return
-        self.custom_apps.addItem(Path(path).name, path)
-        self.custom_apps.setCurrentIndex(self.custom_apps.count() - 1)
-        self.changed()
-        self.refresh_apps()
-
-    def remove_app(self):
-        self.custom_apps.removeItem(self.custom_apps.currentIndex())
-        self.changed()
-        self.refresh_apps()
-
-    def refresh_apps(self):
-        paths = {
-            os.path.normcase(self.custom_apps.itemData(i))
-            for i in range(self.custom_apps.count())
-        }
-        names = {n.lower(): n for n in (*APPS, *PAUSABLE)}
-        custom = {os.path.basename(x) for x in paths}
-        self.sampled = []
-        user = psutil.Process().username()
-        for proc in psutil.process_iter(["name"]):
-            name = proc.info["name"] or ""
+                except (OSError, RuntimeError, subprocess.SubprocessError):
+                    lines.append(title + "  ·  Okunamadı")
             try:
-                if name.lower() not in names and (
-                    name.lower() not in custom
-                    or os.path.normcase(proc.exe()) not in paths
-                ):
-                    continue
-                if proc.username() == user:
-                    proc.cpu_percent()
-                    self.sampled.append((proc, names.get(name.lower(), name)))
-            except (psutil.Error, OSError):
-                continue
-        item = self.app_stats.currentItem()
-        self.previous_app = item.data(Qt.UserRole) if item else None
-        self.app_stats.clear()
-        waiting = QListWidgetItem("CPU kullanımı ölçülüyor…")
-        waiting.setFlags(Qt.NoItemFlags)
-        self.app_stats.addItem(waiting)
-        self.cpu_timer.start(1000)
-
-    def app_usage(self):
-        totals = {}
-        for proc, name in self.sampled:
-            try:
-                if not proc.is_running():
-                    continue
-                count, memory, cpu = totals.get(name, (0, 0, 0))
-                totals[name] = (
-                    count + 1,
-                    memory + proc.memory_info().rss,
-                    cpu + proc.cpu_percent() / (psutil.cpu_count() or 1),
+                mode, value = system.gpu_power()
+                lines.append(
+                    "NVIDIA / CS2  ·  "
+                    + (
+                        "Genel ayarı kullanıyor"
+                        if mode == "inherited"
+                        else "Maksimum performans"
+                        if value == 1
+                        else f"Sürücü kipi {value}"
+                    )
                 )
-            except (psutil.Error, OSError):
-                continue
-        self.app_stats.clear()
-        for name, (count, memory, cpu) in sorted(
-            totals.items(), key=lambda x: -x[1][2]
-        ):
-            row = QListWidgetItem()
-            row.setData(Qt.UserRole, name)
-            row.setData(
-                Qt.UserRole + 1,
-                f"{name}   ·   CPU %{cpu:.1f}   ·   {memory / 1048576:.0f} MiB   ·   {count} işlem",
-            )
-            self.app_stats.addItem(row)
-            if name == self.previous_app:
-                self.app_stats.setCurrentItem(row)
-        if not totals:
-            row = QListWidgetItem("Desteklenen uygulamalardan hiçbiri çalışmıyor.")
-            row.setFlags(Qt.NoItemFlags)
-            self.app_stats.addItem(row)
-        elif self.app_stats.currentRow() < 0:
-            self.app_stats.setCurrentRow(0)
-        self.sync_running()
-
-    def sync_running(self, *args):
-        selected = self.app_stats.currentItem()
-        name = selected.data(Qt.UserRole) if selected else None
-        for i in range(self.app_stats.count()):
-            row = self.app_stats.item(i)
-            n = row.data(Qt.UserRole)
-            if not n:
-                continue
-            mode = (
-                "Özel öncelik" if n not in APPS and n not in PAUSABLE else "Seçilmedi"
-            )
-            for key, title in (("background", "Düşük öncelik"), ("pause", "Askıya al")):
-                control = self.lists[key].get(n)
-                if control and control.isChecked():
-                    mode = title
-            row.setText(row.data(Qt.UserRole + 1) + "   ·   " + mode)
-        self.lower_btn.setEnabled(name in APPS)
-        self.pause_btn.setEnabled(name in PAUSABLE)
-        self.clear_btn.setEnabled(name in APPS or name in PAUSABLE)
-        self.close_btn.setEnabled(name in APPS or name in PAUSABLE)
-
-    def choose_running(self, key):
-        row = self.app_stats.currentItem()
-        if not row:
-            return
-        name = row.data(Qt.UserRole)
-        for group in ("pause", "background"):
-            control = self.lists[group].get(name)
-            if control:
-                control.setChecked(key == group)
-
-    def close_running(self):
-        row = self.app_stats.currentItem()
-        if not row:
-            return
-        name = row.data(Qt.UserRole)
-        targets = [p for p, n in self.sampled if n == name]
-        if (
-            not targets
-            or QMessageBox.question(
-                self,
-                "Uygulamayı kapat",
-                f"{name} için tüm açık pencerelere kapatma isteği gönderilsin mi? İndirmeler veya görüşmeler kesilebilir. Uygulama oyun sonunda yeniden açılmaz.",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            != QMessageBox.Yes
-        ):
-            return
-        count = win.request_close(targets, name)
-        self.status.setText(
-            f"{name} · {count} pencereye kapatma isteği gönderildi."
-            if count
-            else "Kapatılabilir pencere bulunamadı. İşlem zorla sonlandırılmadı."
-        )
-        self.refresh_apps()
-
-    def exclusive_app(self, checked, key, name):
-        if checked and not self.loading and name in self.lists.get(key, {}):
-            self.lists[key][name].setChecked(False)
+            except (OSError, RuntimeError):
+                lines.append("NVIDIA / CS2  ·  Profil okunamadı")
+            self.health.setText("\n".join(lines))
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            self.health.setText(str(exc))
 
     def display(self):
         self.group("Hedef ekran")
@@ -1157,10 +1131,22 @@ class Views(Analysis):
             lines.append(
                 f"{name:13} {ms if ms is not None else '—'!s:>5} ms   {j if j is not None else '—'!s:>5} ms    {n:2}/12     %{100 * (12 - n) / 12:4.1f}"
             )
+        spikes = r.get("spikes")
+        if isinstance(spikes, list) and len(spikes) == 8:
+            lines.append(
+                "Sıçramalar · "
+                + (
+                    ", ".join(f"{n} {v}" for n, v in zip(NODES, spikes) if v)
+                    or "Saptanmadı"
+                )
+            )
         self.details.setText("\n".join(lines))
 
     def readings(self):
         self.data = Network.history(self.folder / "history.json")
+        if not self.loading:
+            self.update_benefit(self.values())
+        self.regional_view()
         self.records.clear()
         if not self.data:
             self.records.addItem("Henüz ölçüm yok")

@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import socket
@@ -6,6 +7,7 @@ import statistics as stats
 import subprocess as sp
 import time
 import urllib.request
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from ipaddress import IPv4Address
 from itertools import pairwise
@@ -56,7 +58,7 @@ def targets():
     return FALLBACK
 
 
-def parse_ping(raw):
+def parse_ping(raw, details=False):
     # Keep missing replies between successful responses, including localized timeouts.
     times = [
         int(m[1])
@@ -66,11 +68,16 @@ def parse_ping(raw):
     ]
     replies = [x for x in times if x is not None]
     deltas = [abs(x - y) for x, y in pairwise(times) if x is not None and y is not None]
-    return [
+    result = [
         stats.median(replies) if len(replies) >= 2 else None,
         round(stats.mean(deltas), 1) if deltas else None,
         len(replies),
     ]
+    if not details:
+        return result
+    median = result[0]
+    spikes = sum(t >= median + 20 for t in replies) if median is not None else None
+    return result, spikes
 
 
 def probe(ip):
@@ -90,9 +97,9 @@ def probe(ip):
             creationflags=sp.CREATE_NO_WINDOW,
             check=False,
         ).stdout
-        return parse_ping(raw)
+        return parse_ping(raw, True)
     except (OSError, sp.TimeoutExpired):
-        return [None, None, 0]
+        return [None, None, 0], None
 
 
 def adapter(ip):
@@ -123,11 +130,12 @@ class Network:
     def __init__(self, folder, p, emit, check):
         self.p, self.emit, self.check = p, emit, check
         self.path = folder / "history.json"
+        self.run_id = uuid.uuid4().hex
         self.ips = None
         self.scores = {}
         self.routes = {}
         self.records = self.history(self.path)
-        self.prior = self.records.copy()
+        self.prior = list(sel.recent(self.records, time.time()))
 
     @staticmethod
     def history(path):
@@ -147,11 +155,22 @@ class Network:
                 and all(
                     isinstance(row, list)
                     and len(row) == 3
-                    and all(v is None or isinstance(v, (int, float)) for v in row)
-                    and isinstance(row[2], int)
+                    and all(
+                        v is None
+                        or (
+                            type(v) in (int, float)
+                            and 0 <= v <= 1e7
+                            and math.isfinite(v)
+                        )
+                        for v in row
+                    )
+                    and type(row[2]) is int
+                    and 0 <= row[2] <= 12
                     for row in r["rows"]
                 )
                 and all(k in r for k in ("route", "busy", "label"))
+                and isinstance(r["route"], str)
+                and isinstance(r.get("run", ""), str)
             ][:100]
         except (ValueError, OSError):
             return []
@@ -163,12 +182,18 @@ class Network:
             self.ips = targets()
         if on is not None and win.warp() != on:
             raise RuntimeError("Bağlantı değişti.")
-        key = win.route(on) if on is not None else "Belirsiz"
+        key = (
+            win.route(on)
+            if on is not None
+            else ("Belirsiz" if win.CLI.exists() else "Mevcut bağlantı")
+        )
         start = time.monotonic()
         name = adapter(self.ips[0])
         before = counters(name)
         with ThreadPoolExecutor(8) as pool:
-            rows = list(pool.map(probe, self.ips))
+            samples = list(pool.map(probe, self.ips))
+        rows = [s[0] for s in samples]
+        spikes = [s[1] for s in samples]
         self.check()
         if on is not None and (win.warp() != on or key != win.route(on)):
             raise RuntimeError("Ölçüm sırasında rota değişti.")
@@ -187,6 +212,8 @@ class Network:
         self.routes[id(rows)] = key
         record = {
             "ts": now,
+            "spikes": spikes,
+            "run": self.run_id,
             "adapter": name,
             "speed": speed,
             "route": key,
@@ -212,13 +239,19 @@ class Network:
                 "Cloudflare WARP kurulu ve WARP modunda olmalı. Ağ ayarlarından karşılaştırmayı kapatabilirsiniz."
             )
         p = self.p
+        attempts = sel.attempt_limit(self.prior, p, time.time())
+        if attempts < p["attempts"]:
+            self.emit(
+                "log",
+                "Son 5 karşılaştırmada WARP avantaj sağlamadı · bu oturumda 1 deneme",
+            )
         on, rows = sel.choose(
             win.warp(),
             p["ping"],
             self.sample,
             change,
             lambda r, _: self.scores[id(r)],
-            p["attempts"],
+            attempts,
             p["margin"],
         )
         if win.warp() != on or win.route(on) != self.routes[id(rows)]:

@@ -8,12 +8,14 @@ import uuid
 
 import psutil
 
-from csmod import benchmark, optimize, reports
+from csmod import benchmark, optimize, recovery, reports
+from csmod import system_options as system
 from csmod import windows as win
 from csmod.journal import ROOT, Journal, display_key, identity, path_id, process_key
 from csmod.monitor import Monitor
 from csmod.network import loadtest, nic
 from csmod.network.probes import Network
+from csmod.profiles import PAUSABLE, PROTECTED
 
 
 def watchdog(token):
@@ -40,7 +42,10 @@ def watchdog(token):
 
 class Session:
     def __init__(self, p, emit, folder=ROOT, name="Yerel profil"):
+        self.guard = None
         self.quick = None
+        self.current_stage = None
+        self.skips = 0
         self.p, self.folder = dict(p), folder
         self.report = reports.new(name, "")
         self.launch_time = None
@@ -53,17 +58,33 @@ class Session:
                 self.report["events"] = self.report["events"][-200:]
             if kind == "log" and "atlandı" in data:
                 self.report["skipped"] = True
+                self.skips += 1
             if kind == "error":
                 self.report["error"] = str(data)
             emit(kind, data)
 
         self.emit = dispatch
         self.resume_requested = threading.Event()
+        self.resumed = False
+        self.close_approved = False
+        self.seen_apps = set()
         self.cancel = threading.Event()
         self.accept = threading.Event()
         self.j = Journal(folder)
         self.net = Network(folder, self.p, self.emit, self.check)
         self.active = False
+
+    def stage(self, name, state="Çalışıyor", detail=""):
+        if state == "Çalışıyor":
+            self.current_stage = name
+            self.stage_skips = self.skips
+        else:
+            if state == "Tamam" and self.skips > getattr(self, "stage_skips", 0):
+                state = "Kısmi"
+            if self.current_stage == name:
+                self.current_stage = None
+        self.report.setdefault("steps", {})[name] = [state, detail]
+        self.emit("step", (name, state, detail))
 
     def checkpoint(self):
         try:
@@ -137,10 +158,50 @@ class Session:
             self.log(f"{key} atlandı · {exc}")
 
     def background(self):
+        self.apply_priorities()
+        for name in self.p["services"]:
+            self.check()
+            linked = {
+                "Everything": "everything.exe",
+                "PhoneSvc": "phoneexperiencehost.exe",
+            }
+            if linked.get(name) in self.protected():
+                self.log(f"{name} · uygulama koruması etkin.")
+                continue
+            try:
+                if psutil.win_service_get(name).status() == "running":
+                    self.optional("Hizmet:" + name, 1)
+            except psutil.Error as exc:
+                self.log(str(exc))
+
+    def protected(self):
+        return set(PROTECTED) | {n.lower() for n in self.p["protect"]}
+
+    def close_selected(self):
+        if not self.close_approved:
+            return
+        self.close_approved = False
+        for name in self.p["close_apps"]:
+            self.check()
+            if name in PAUSABLE and name.lower() not in self.protected():
+                procs = [
+                    p
+                    for p in psutil.process_iter(["name"])
+                    if (p.info["name"] or "").lower() == name.lower()
+                ]
+                if procs:
+                    count = win.request_close(procs, name)
+                    self.log(f"{name} · {count} pencereye kapatma isteği gönderildi.")
+
+    def apply_priorities(self):
         names = {name.lower() for name in self.p["background"]}
         custom = {path_id(x) for x in self.p["custom"]}
         custom_names = {os.path.basename(x).lower() for x in self.p["custom"]}
-        custom_names.difference_update(n.lower() for n in self.p["pause"])
+        names -= self.protected()
+        custom_names -= self.protected()
+        custom_names.difference_update(
+            n.lower() for n in self.p["pause"] + self.p["close_apps"]
+        )
         if names or custom:
             for proc in psutil.process_iter(["name"]):
                 name = (proc.info["name"] or "").lower()
@@ -153,6 +214,9 @@ class Session:
                             key = f"Özel:{proc.pid}:{proc.create_time()}:{signature}"
                         else:
                             key = process_key("Öncelik", proc)
+                        if key in self.seen_apps:
+                            continue
+                        self.seen_apps.add(key)
                         if (
                             proc.username() == psutil.Process().username()
                             and proc.nice()
@@ -167,21 +231,20 @@ class Session:
                             )
                     except psutil.Error:
                         continue
-        for name in self.p["services"]:
-            self.check()
-            try:
-                if psutil.win_service_get(name).status() == "running":
-                    self.optional("Hizmet:" + name, 1)
-            except psutil.Error as exc:
-                self.log(str(exc))
 
     def pause_apps(self):
-        paused = {name.lower() for name in self.p["pause"]}
+        if self.resumed:
+            return
+        paused = {name.lower() for name in self.p["pause"]} - self.protected()
         if paused:
             for proc in psutil.process_iter(["name"]):
                 self.check()
                 if (proc.info["name"] or "").lower() in paused:
                     try:
+                        key = process_key("Askı", proc)
+                        if key in self.seen_apps:
+                            continue
+                        self.seen_apps.add(key)
                         if (
                             proc.username() == psutil.Process().username()
                             and proc.status() != psutil.STATUS_STOPPED
@@ -192,6 +255,7 @@ class Session:
         self.emit("paused", any(k.startswith("Askı:") for k in self.j.entries))
 
     def resume_apps(self):
+        self.resumed = True
         self.resume_requested.clear()
         for key in reversed(list(self.j.entries)):
             if key.startswith("Askı:"):
@@ -204,8 +268,32 @@ class Session:
             else "Askıdaki uygulamalar devam ediyor."
         )
 
+    def system_tuning(self):
+        p = self.p
+        if not (p["unpark"] or p["usb_awake"] or p["nv_max"]):
+            return
+        try:
+            battery = psutil.sensors_battery()
+            if battery is not None and battery.power_plugged is not True:
+                self.log("Güç deneyi atlandı · priz bağlantısı yok.")
+                return
+            plan = win.power()
+            if p["power"] and plan != p["power"]:
+                self.log("Güç deneyi atlandı · seçilen plan etkin değil.")
+                return
+            if p["unpark"]:
+                self.optional("parking@" + plan, 100)
+            if p["usb_awake"]:
+                self.optional("usb@" + plan, 0)
+            if p["nv_max"]:
+                self.optional("GPU gücü", ["user", 1])
+        except (RuntimeError, OSError, psutil.Error, subprocess.SubprocessError) as exc:
+            self.log(f"Güç deneyi atlandı · {exc}")
+
     def cpu(self, proc):
         disabled = set(self.p["excluded"])
+        if self.p["fast_cores"]:
+            disabled.update(system.efficient_indices(system.cores()))
         if self.p["cpu"]:
             disabled.add(0)
         if disabled:
@@ -250,6 +338,7 @@ class Session:
                 )
                 self.j.set(key, target, p["desktop"] if p["fixed"] else None)
                 self.log(f"NVIDIA · %{target}")
+                self.stage("Renk", "Tamam", f"NVIDIA %{target}")
             self.color_key = key
             self.focus = focus
 
@@ -275,6 +364,7 @@ class Session:
         color = p["color"]
         mode_focus = not attached and p["screen"] and p["focus_mode"]
         state = None
+        next_scan = 0
         while True:
             if self.resume_requested.is_set():
                 self.resume_apps()
@@ -291,7 +381,15 @@ class Session:
                 last = now
                 try:
                     ident = (proc.pid, proc.create_time())
+                    if not attached and p["watch_apps"] and now >= next_scan:
+                        if self.active:
+                            self.apply_priorities()
+                            if not self.resumed and p["pause"]:
+                                self.pause_apps()
+                        next_scan = now + 6
                     if state != ident:
+                        self.stage("CS2", "Tamam", "Oyun algılandı")
+                        self.stage("İşlemci")
                         if not self.active and not attached and p["pause"]:
                             self.pause_apps()
                         self.active = True
@@ -300,7 +398,11 @@ class Session:
                         try:
                             self.cpu(proc)
                         except psutil.AccessDenied:
-                            self.log("İşlemci ayarları için yetki yok.")
+                            self.log("İşlemci ayarları atlandı · yetki yok.")
+                        self.stage("İşlemci", "Tamam", p["priority"])
+                        self.stage("Renk", "Odak bekliyor" if color else "Kapalı")
+                        if hasattr(self, "monitor") and self.report.get("action"):
+                            self.checkpoint()
                     try:
                         self.monitor.tick(proc, now)
                     except (OSError, RuntimeError, psutil.Error, win.api.error) as exc:
@@ -328,6 +430,8 @@ class Session:
                     win.api.error,
                     subprocess.SubprocessError,
                 ) as exc:
+                    if color:
+                        self.stage("Renk", "Kısmi", str(exc))
                     color = False
                     self.log(f"Oyun ayarı atlandı · {exc}")
             time.sleep(0.8)
@@ -362,6 +466,13 @@ class Session:
                     self.log(f"Ölçüm atlandı · {error}")
 
     def run(self, action):
+        try:
+            self.run_session(action)
+        finally:
+            if self.guard:
+                self.guard.stop()
+
+    def run_session(self, action):
         recording = action in ("play", "attach")
         if recording:
             self.report["action"] = (
@@ -420,6 +531,16 @@ class Session:
             if self.j.entries:
                 raise RuntimeError("Önce bekleyen değişiklikleri geri alın.")
             p = self.p
+            self.stage("Profil")
+            try:
+                self.report["system_before"] = system.diagnostics()[:2]
+            except OSError:
+                pass
+            if self.guard:
+                self.emit("status", "Kurtarma yardımcısı hazırlanıyor")
+                self.guard.start()
+                self.j.owner = self.guard.token
+                self.check()
             attached = action == "attach"
             if not attached:
                 win.guard()
@@ -447,19 +568,51 @@ class Session:
                     raise RuntimeError(
                         "Hizmet seçimi yönetici yetkisi gerektiriyor. Hizmetleri kaldırın veya yönetici olarak açın."
                     )
+                self.stage("Profil", "Tamam", self.report["name"])
+                network_enabled = (
+                    self.quick["network"] if self.quick is not None else p["warp"]
+                )
+                self.stage("Ağ")
                 if self.quick is not None:
                     self.quick_network()
                 elif p["warp"]:
                     self.net.optimize(self.change)
                 self.check()
                 win.guard()
+                route = (
+                    self.net.records[0]["route"]
+                    if network_enabled
+                    and isinstance(self.net.records, list)
+                    and self.net.records
+                    else ""
+                )
+                if p["warp"]:
+                    try:
+                        route = win.route(win.warp())
+                    except (OSError, RuntimeError, subprocess.SubprocessError):
+                        route = "Belirsiz"
+                self.report["network_run"] = self.net.run_id
+                self.stage("Ağ", "Tamam" if network_enabled else "Kapalı", route)
+                self.stage("Sistem")
                 if p["screen"]:
                     self.screen()
                 if p["power"]:
                     self.optional("Güç planı", p["power"])
+                self.system_tuning()
                 self.background()
                 self.check()
                 win.guard()
+                if p["close_apps"]:
+                    self.close_selected()
+                    self.check()
+                    win.guard()
+                self.stage(
+                    "Sistem",
+                    "Tamam",
+                    f"{sum(1 for key in self.j.entries if key != 'WARP')} kayıt",
+                )
+                self.checkpoint()
+                self.stage("CS2")
                 self.launch_time = time.monotonic()
                 os.startfile("steam://rungameid/730")
                 self.emit("status", "Steam başlatıldı · CS2 bekleniyor")
@@ -469,6 +622,9 @@ class Session:
                 except (OSError, RuntimeError, subprocess.SubprocessError):
                     self.report["route"] = "Belirsiz"
             if attached:
+                self.stage("Profil", "Tamam", "Steam")
+                self.stage("Ağ", "Korundu")
+                self.stage("Sistem", "Korundu")
                 self.log(
                     "Steam oturumu · ağ, ekran modu, güç planı ve arka plan ayarları korunuyor."
                 )
@@ -481,11 +637,18 @@ class Session:
             win.api.error,
             subprocess.SubprocessError,
         ) as exc:
+            if self.current_stage:
+                self.stage(self.current_stage, "Durdu", str(exc))
             self.emit("error", str(exc))
         finally:
             if restore:
+                self.stage("Geri yükleme")
                 self.emit("status", "Ayarlar geri yükleniyor")
                 try:
+                    if recording and isinstance(self.net.records, list):
+                        self.report["route_delta"] = reports.route_delta(
+                            self.report, self.net.records
+                        )
                     self.report["changed"] = [
                         "Özel uygulama önceliği"
                         if key.startswith("Özel:")
@@ -495,8 +658,25 @@ class Session:
                         for key, item in self.j.entries.items()
                         if "previous" not in item
                     ]
-                    ok = self.j.restore(self.log, self.active)
+                    ok = recovery.retry(self.j, self.log, self.active)
                     self.report["restore"] = "Tamamlandı" if ok else "Bekliyor"
+                    self.report["audit"] = self.j.summary()
+                    if action == "restore":
+                        self.report["action"] = "Bekleyen ayarların kurtarılması"
+                        self.report["result"] = (
+                            "Kurtarıldı" if ok else "Kurtarma gerekli"
+                        )
+                        self.checkpoint()
+                    if not ok:
+                        self.emit(
+                            "error",
+                            "Bazı ayarlar geri yüklenemedi. Bekleyen kayıtlar korundu.",
+                        )
+                    self.stage(
+                        "Geri yükleme",
+                        "Tamam" if ok else "Bekliyor",
+                        f"{len(self.j.audit)} kontrol",
+                    )
                 finally:
                     if recording:
                         self.monitor.close()

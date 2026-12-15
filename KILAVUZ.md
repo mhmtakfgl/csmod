@@ -1,4 +1,4 @@
-# CSMod 1.10.1 kullanım kılavuzu
+# CSMod 2.1.0 kullanım kılavuzu
 
 Windows 10 veya 11 x64 üzerinde Steam ile CS2 oynuyorsanız [CSMod.exe dosyasını indirin](https://github.com/mhmtakfgl/csmod/releases/latest/download/CSMod.exe) ve çalıştırın. ZIP paketini indirdiyseniz önce arşivi çıkarın.
 
@@ -23,6 +23,16 @@ Görsellerdeki ayarlar örnektir. Donanımınıza göre seçenekler değişebili
 Otomatik mod bağlantıyı ölçer, uygunsa WARP ile karşılaştırır ve bilgisayar prize bağlıysa uygun güç planını seçer. CS2 ile bazı arka plan uygulamalarının önceliğini ayarlar. Profilde renk tercihi yoksa desteklenen NVIDIA ekranında oyun odaktayken %75 canlılık dener. Askıya alma, hizmet durdurma ve çözünürlük değişimi yalnızca profilde seçilmişse uygulanır. Otomatik mod profilinizi değiştirmez veya kendiliğinden FPS testi başlatmaz.
 
 > **Oyun kapanınca** geçici ayarlar geri alınır. Ağ kartı, CS2 görüntü dosyası ve Autoexec için ayrıca onayladığınız değişiklikler kalıcıdır. Yarım kalan oturumlar için [Kurtarma](#kurtarma) bölümüne bakın.
+
+### Son oyunu değerlendir
+
+CSMod başlatma adımlarını gösterir. Oyun bitince Genel bakış sayfasında seçili profilin son tamamlanan oyununun süresini ve varsa ölçülen FPS değerini görürsünüz. Raporlar bölümünde uygulama ve geri yükleme sonuçlarını kontrol edin.
+
+![Optimizasyon adımları](docs/images/adimlar.png)
+
+Oyun öncesi ICMP testi, Steam aktarma noktalarına veya yedek test adreslerine erişimi ölçer. Maç pingi ayrı bir değerdir. Aynı oturumda başlangıç ve son rota farklıysa düşük yükte iki tarafta da kararlı olan en az iki bölge karşılaştırılır. En hızlı son bölge ve bölge farklarının ortancası gösterilir. Eski sürümlerde ilk üç dakikanın doğrulama kayıtları kullanılır.
+
+FPS tahmini, son 30 günde aynı ayarlarla aynı sahnede tamamlanan üç tutarlı A/B çiftine dayanır. Seçili ayarın ortanca FPS değeri ve diğer seçeneğe göre ortanca yüzde farkı gösterilir. Sonuç yalnızca o ayar ve sahne için geçerlidir.
 
 ### Profilleri yönet
 
@@ -65,6 +75,12 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 **Bağlantı kesilebilir.** Maç, dosya aktarımı veya uzak bağlantı sırasında kart ayarını değiştirmeyin. Kart ve özellik bazında tutulan `%LOCALAPPDATA%\CSMod\nic-*.json` yedeklerini silmeyin.
 
+### Bölge analizi
+
+![Bölge karşılaştırması](docs/images/bolge.png)
+
+Son yedi gündeki ölçümlerde bölge seçerek rota başına gecikme, jitter, yanıtsız istekler ve sıçramaları inceleyin. Yüksek trafik altındaki kayıtlar öneriye katılmaz.
+
 ## Performans
 
 [İşlemci ve güç](#işlemci-ve-güç) · [Uygulamalar](#uygulamalar) · [Askıya alma](#askıya-alma) · [Hizmetler](#hizmetler)
@@ -83,7 +99,19 @@ Yeni profilde çözünürlük, yenileme hızı, destekleniyorsa NVIDIA renk değ
 
 *Görseldeki uygulama listesi ve kullanım değerleri örnektir.*
 
-Çalışan uygulama listesinden bir satır seçin. **Önceliği düşür** veya **Askıya al** ile oyun sırasındaki işlemi belirleyip **Kaydet** düğmesine basın. Aynı uygulama için bu iki seçenek birbirini kapatır. **Seçimi kaldır** ikisini de temizler.
+**Performans → Uygulamalar** ekranı desteklenen işlemleri, özel EXE kayıtlarını ve görünür penceresi olan diğer uygun kullanıcı uygulamalarını listeler. Çalışanları, kurallı uygulamaları, korunanları veya önerileri süzün. Bir sütun başlığına tıklayarak sıralayın. Kapalı uygulamalar için ölçüm alanında çizgi görünür.
+
+Bir satır seçip tek bir kural belirleyin ve **Kaydet** düğmesine basın. Eski profil ilk kayıtta yerel CSMod klasörüne yedeklenir.
+
+- **Koru** otomatik optimizasyon dahil uygulamaya müdahaleyi engeller. TeamSpeak, Steam, CS2 ve tanınan kritik bileşenler sürekli korunur.
+- **Önceliği düşür** işlemci önceliğini oyun süresince azaltır. Özel uygulamalar tam dosya yoluyla eşleştirilir.
+- **Askıya al** uygun uygulamaları oyun boyunca duraklatır.
+- **Başlarken kapat** her başlatmada yeniden onay ister. Hayır derseniz oyun kapatma isteği gönderilmeden açılır. İptal tüm başlatmayı durdurur.
+- **Sıfırla** seçili uygulamanın kuralını ve aynı adlı özel EXE kayıtlarını kaldırır. Otomatik modun önerilerini de engellemek için **Koru** seçin.
+
+Tablo görünürken yaklaşık üç saniyede bir yenilenir. G/Ç işlem okuma ve yazma hızıdır. TCP açık bağlantı sayısıdır. İndirme ve yükleme hızları Windows ETW ile uygulama başına TCP ve UDP trafiğini toplar. Yerel trafik de sayılabilir. Paket içeriği kaydedilmez. Ölçüm yoksa — görünür. Erişim engellenirse EXE sürümünde **Yönetici olarak yeniden aç** seçeneğini kullanabilirsiniz. Yük önerileri otomatik değişiklik yapmaz.
+
+Yeni işlem takibi varsayılan olarak kapalıdır. Açarsanız CSMod ile başlattığınız oyun sırasında altı saniyede bir yeni işlemler kontrol edilir. Yalnızca öncelik ve askıya alma kuralları uygulanır. Tepsiden devam ettirme o oturumda yeni askıya almaları da durdurur.
 
 **Şimdi kapat** onayınızla uygulamanın açık pencerelerine normal kapatma isteği gönderir. Uygulama kaydetme onayı isteyebilir veya tepsiye küçülebilir. CSMod işlemi zorla sonlandırmaz ve oyun sonunda tekrar açmaz.
 
@@ -102,6 +130,12 @@ Aynı uygulama için öncelik düşürme veya askıya almadan birini seçin. Ask
 [![Geçici olarak durdurulabilecek Windows hizmetleri](docs/images/hizmetler.png)](docs/images/hizmetler.png)
 
 Seçili hizmetleri geçici olarak durdurmak için yönetici izni gerekir. Başlangıç türleri değişmez. Bir hizmete erişilemezse **Geçmiş → Oturum günlüğü** bölümünü kontrol edin.
+
+### Windows ve GPU
+
+![Sistem denetimleri](docs/images/sistem.png)
+
+**Kontrol et** ile sistem durumunu inceleyin. Windows ayarlarına kısayolları kullanabilirsiniz. Hızlı çekirdek tercihleri, prizde çekirdek park etme ve USB güç tasarrufu seçenekleri ile desteklenen NVIDIA CS2 profilinin güç tercihi isteğe bağlıdır. Güç tüketimini ve sıcaklığı izleyin.
 
 ## Ekran ve renk
 
@@ -150,6 +184,8 @@ FPS sınırı, eşleştirme pingi ve telemetri seçeneklerini düzenleyin. Kayde
 
 #### Kurtarma
 
+CSMod beklenmedik şekilde kapanırsa yardımcı işlem geçici ayarları geri yüklemeyi dener. Sonraki açılışta bekleyen işlemler kontrol edilir. Eski sürüme dönmeden önce profil yedeğinizi saklayın.
+
 Oturum yarım kaldıysa CS2’yi kapatın, değişiklik yapılan monitörün bağlı olduğunu kontrol edin ve CSMod’u yeniden açın. Hizmetleri geri yüklemek gerekiyorsa yönetici olarak çalıştırın. Sol menüdeki **Geri yükle** düğmesine basın. `%LOCALAPPDATA%\CSMod` içindeki açık oturum kaydını silmeyin.
 
 ### Ölçümler
@@ -197,6 +233,8 @@ CSMod.exe açılışta varsayılan olarak `mhmtakfgl/csmod` deposundaki son kara
 Son 100 oturum özeti `%LOCALAPPDATA%\CSMod\reports.json` dosyasında tutulur.
 
 ### İki oturumu karşılaştırma
+
+PresentMon zaman çizelgesinde işaretçiyi hareket ettirerek kare sürelerini inceleyin. Özet kayıtlarında zaman çizelgesi bulunmayabilir. A/B önerisini altı geçerli koşudan sonra değerlendirin.
 
 1. Üst ve alt listeden birer kayıt seçin. FPS için aynı kaynaktan alınan sonuçları kullanın. FPS verisi yoksa aynı bölgenin ağ ölçümlerini karşılaştırabilirsiniz.
 2. Harici sonuçlar için **VProf yapıştır** ile CS2 konsolundaki `FPS: Avg=…, P1=…` satırını kullanın veya **CSV / TXT aç** ile dosya seçin. Yapıştırılan metinden yalnızca sayılar alınır. Birden çok VProf sonucu varsa sonuncusu okunur.

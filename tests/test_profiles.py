@@ -51,6 +51,26 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.db.save({**DEFAULT, "pause": [name]})
 
+    def test_backup_before_first_write(self):
+        import json
+
+        from csmod.profiles import Profiles
+
+        p = {
+            k: v
+            for k, v in DEFAULT.items()
+            if k not in ("watch_apps", "protect", "close_apps")
+        }
+        raw = json.dumps({"active": "test", "items": {"test": p}}).encode()
+        self.path.write_bytes(raw)
+        db = Profiles(self.path)
+        self.assertFalse(db.items["test"]["watch_apps"])
+        db.save(dict(DEFAULT, protect=["brave.exe"]))
+        self.assertEqual(
+            next(self.path.parent.glob("profiles-before-1.11-*.json")).read_bytes(), raw
+        )
+        self.assertEqual(Profiles(self.path).items["test"]["protect"], ["brave.exe"])
+
     def test_corruption(self):
         self.path.write_text("broken")
         with self.assertRaises(ValueError):

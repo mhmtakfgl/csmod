@@ -3,6 +3,7 @@
 import hashlib
 import json
 import statistics
+import time
 
 ORDER = "ABBAAB"
 OPTIONS = {
@@ -94,11 +95,19 @@ def summary(rows, rejected):
             f"{title} · {statistics.median(a):g} → {statistics.median(b):g} · ortanca fark %{statistics.median(changes):+.1f}"
         )
         lines.append("Çiftler   " + "   ".join(f"%{v:+.1f}" for v in changes))
+    _winner, reason = verdict(rows)
+    return "\n".join(lines + [reason])
+
+
+def verdict(rows):
+    if len(rows) != 6 or "".join(r.get("side", "") for r in rows) != ORDER:
+        return None, "Tamamlanmış bir seri gerekli."
+    pairs = [sorted(rows[i : i + 2], key=lambda x: x["side"]) for i in (0, 2, 4)]
     for side in ("A", "B"):
         for key in ("low", "fps", "p99"):
             vals = [r["frames"][key] for r in rows if r["side"] == side]
             if max(vals) - min(vals) > 0.1 * statistics.median(vals):
-                return "\n".join(lines + ["Koşular fazla değişken. Ayarı koruyun."])
+                return None, "Koşular fazla değişken. Ayarı koruyun."
     for side in ("A", "B"):
         groups = [
             (a["frames"], b["frames"]) if side == "B" else (b["frames"], a["frames"])
@@ -110,8 +119,37 @@ def summary(rows, rejected):
             and y["p99"] <= x["p99"]
             for x, y in groups
         ):
-            lines.append(f"Üç çiftte de {side} daha dengeli görünüyor.")
-            break
-    else:
-        lines.append("Tutarlı bir üstünlük yok. Mevcut ayarı koruyun.")
-    return "\n".join(lines)
+            return side, f"Üç çiftte de {side} daha dengeli görünüyor."
+    return None, "Tutarlı bir üstünlük yok. Mevcut ayarı koruyun."
+
+
+def forecast(records, profile):
+    seen = set()
+    for r in records:
+        field = r.get("field")
+        if field not in OPTIONS or field in seen:
+            continue
+        token = trial_id(profile, field, r.get("scenario", ""))
+        if token != r.get("trial") or profile[field] not in OPTIONS[field][1:]:
+            continue
+        seen.add(field)
+        rows, _ = series(records, token, field)
+        if len(rows) != 6 or rows[0]["ts"] < time.time() - 30 * 86400:
+            continue
+        side = "A" if profile[field] == OPTIONS[field][1] else "B"
+        pairs = [
+            sorted(rows[i : i + 2], key=lambda x: x["side"] == side) for i in (0, 2, 4)
+        ]
+        changes = [
+            100 * (y["frames"]["fps"] / x["frames"]["fps"] - 1) for x, y in pairs
+        ]
+        values = [y["frames"]["fps"] for x, y in pairs]
+        if max(changes) - min(changes) > 10 or min(changes) <= 0 <= max(changes):
+            continue
+        if any(
+            max(v) - min(v) > statistics.median(v) * 0.1
+            for v in (values, [x["frames"]["fps"] for x, y in pairs])
+        ):
+            continue
+        return f"A/B tahmini · {OPTIONS[field][0]} {side} / {'B' if side == 'A' else 'A'} · ≈ {statistics.median(values):.0f} FPS ({statistics.median(changes):+.1f}%) · {r.get('scenario', '')}"
+    return "FPS tahmini için Raporlar’dan aynı sahnede 3 tutarlı A/B çifti gerekli."

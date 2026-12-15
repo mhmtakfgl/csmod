@@ -88,3 +88,92 @@ class Tests(unittest.TestCase):
         self.assertEqual(e.adjusted((3, 18), a), (3, 18))
         self.assertEqual(e.adjusted((3, 18), a * 3), (3, 19.25))
         self.assertEqual(e.adjusted(None, a * 3), None)
+
+
+class TrafficTests(unittest.TestCase):
+    def test_kernel_counts(self):
+        import ctypes as ct
+
+        from csmod.network.traffic import GUID, PROVIDER, U32, Record, Traffic
+
+        t = Traffic()
+        t.sample([123])
+        data = (U32 * 2)(123, 100)
+        ev = Record(
+            provider=GUID.from_buffer_copy(PROVIDER), length=8, data=ct.addressof(data)
+        )
+        for event in (10, 11, 26, 27, 42, 43, 58, 59, 12, 20):
+            ev.id = event
+            t.event(ct.pointer(ev))
+        self.assertEqual(t.counts[123], [400, 400])
+        ev.id = 10
+        ev.length = 4
+        t.event(ct.pointer(ev))
+        self.assertEqual(t.counts[123], [400, 400])
+
+    def test_aggregation_pid_reuse(self):
+        from csmod.apps import combine_rates, format_rate
+
+        before = {1: ("browser.exe", 1), 2: ("browser.exe", 2), 3: ("old.exe", 5)}
+        after = {**before, 3: ("new.exe", 6)}
+        self.assertEqual(
+            combine_rates({1: (15, 20), 2: (45, 70), 3: (100, 100)}, before, after),
+            {"browser.exe": [60, 90]},
+        )
+        self.assertEqual(format_rate(None), "—")
+        self.assertEqual(format_rate(0), "0 B/s")
+        self.assertEqual(format_rate(1250000), "1.2 MB/s")
+
+    def test_spike(self):
+        from csmod.network.probes import parse_ping
+
+        row, spikes = parse_ping(
+            b"time=30ms TTL=50\ntime=50ms TTL=50\ntime=30ms TTL=50", True
+        )
+        self.assertEqual(row, [30, 20, 3])
+        self.assertEqual(spikes, 1)
+        self.assertIsNone(parse_ping(b"timeout", True)[1])
+
+    def test_region_requires_independent_measurements(self):
+        base = {
+            "route": "Normal",
+            "ts": 999990,
+            "rows": rows(40),
+            "busy": False,
+            "run": "1",
+        }
+        history = [
+            base,
+            base,
+            dict(base, run="2"),
+            dict(base, run="3", busy=True),
+            dict(base, run="4", ts=1),
+        ]
+        summary = e.regional(history, 0, 1000000)[0]
+        self.assertEqual(summary["total"], 2)
+        self.assertFalse(summary["eligible"])
+        history.append(dict(base, run="5"))
+        self.assertTrue(e.regional(history, 0, 1000000)[0]["eligible"])
+        history.extend(dict(base, run=str(i), rows=rows(None, None, 0)) for i in (7, 8))
+        self.assertFalse(e.regional(history, 0, 1000000)[0]["eligible"])
+
+    def test_attempts(self):
+        from csmod.profiles import DEFAULT
+
+        history = [
+            {
+                "route": route,
+                "ts": 999990,
+                "rows": rows(ms),
+                "busy": False,
+                "run": str(i),
+            }
+            for i in range(5)
+            for route, ms in (("Normal", 60), ("WARP IST", 61))
+        ]
+        self.assertEqual(e.attempt_limit(history, DEFAULT, 1000000), 1)
+        self.assertEqual(
+            e.attempt_limit(history, dict(DEFAULT, memory=False), 1000000), 2
+        )
+        history[-1]["rows"] = rows(40)
+        self.assertEqual(e.attempt_limit(history, DEFAULT, 1000000), 2)

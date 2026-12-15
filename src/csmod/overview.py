@@ -81,6 +81,8 @@ def differences(app, left, right):
         "custom": "Özel uygulamalar",
         "display_id": "Ekran",
         "pause": "Askıya alma",
+        "protect": "Korunanlar",
+        "close_apps": "Başlatırken kapat",
         "background": "Öncelik azaltma",
         "services": "Hizmetler",
     }

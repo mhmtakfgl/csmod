@@ -32,10 +32,30 @@ def install(folder):
 
 
 def frames(values):
-    a = sorted(v for v in values if math.isfinite(v) and 0.001 <= v <= 3600000)
+    ordered = [v for v in values if math.isfinite(v) and 0.001 <= v <= 3600000]
+    a = sorted(ordered)
     if len(a) < 100:
         raise ValueError("En az 100 geçerli kare gerekli.")
+    elapsed = 0
+    count = min(160, max(2, len(a) // 10))
+    duration = sum(ordered)
+    buckets = [[] for _ in range(count)]
+    for ms in ordered:
+        buckets[min(count - 1, int(elapsed * count / duration))].append(ms)
+        elapsed += ms
+    timeline = [
+        [
+            round(duration * (i + 1) / count / 1000, 3),
+            round(statistics.median(b), 3),
+            round(max(b), 3),
+        ]
+        for i, b in enumerate(buckets)
+        if b
+    ]
+    baseline = statistics.median(a)
     return {
+        "timeline": timeline,
+        "stalls": sum(ms > 2 * baseline for ms in ordered),
         "source": "PresentMon",
         "method": "slowest-1pct-v1",
         "frames": len(a),

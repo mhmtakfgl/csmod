@@ -51,27 +51,23 @@ def icon(key, color=MINT):
 
 
 STYLE = """
-QWidget { background: #111218; color:#eaf1fb; font: 14px 'Segoe UI'; }
-QFrame#side {background:#0c0d13;border-right:1px solid #272f39}
+QWidget { background: #11131b; color:#eaf1fb; font: 14px 'Segoe UI'; }
+QFrame#side {background:#0b0d15;border-right:1px solid #272d3d}
 QFrame#panel {background:transparent;border:0;border-top:1px solid #313944}
 QLabel,QCheckBox {background:transparent;border:0}
 QCheckBox {spacing:8px}
 QCheckBox::indicator {width:16px;height:16px}
 QCheckBox::indicator:unchecked {border:1px solid #8995af;background:#1c2231;border-radius:3px}
 QCheckBox::indicator:unchecked:hover {border-color:#c3abff;background:#312547}
-QListWidget#running {border:1px solid #323d4c;background:#14161e;outline:none}
-QListWidget#running::item {padding:5px 9px;border-left:3px solid transparent}
-QListWidget#running::item:hover {background:#202333}
-QListWidget#running::item:selected {background:#302749;border-left:3px solid #bca8ff;color:white}
-QPushButton,QComboBox,QSpinBox,QLineEdit {background:#1d1f29; border:1px solid #323d4c; border-radius:3px; padding:5px 12px; font-weight:600; min-height:20px}
+QPushButton,QComboBox,QSpinBox,QLineEdit {background:#1c202d; border:1px solid #343c50; border-radius:2px; padding:5px 10px; font-weight:600; min-height:20px}
 QPushButton:hover,QComboBox:hover,QSpinBox:hover {background:#2b2d3b;border-color:#53657b}
 QPushButton:disabled,QComboBox:disabled,QSpinBox:disabled {color:#74869b;background:#191f27}
 QPushButton#primary:enabled {background:#bca8ff;color:#1b1033;border:0;padding:8px 19px;font-weight:700}
 QPushButton#primary:hover {background:#d2c4ff}
-QPushButton#nav {background:transparent;border:0;text-align:left;color:#aebdd0;padding:9px 12px;border-radius:0;border-left:2px solid transparent}
+QPushButton#nav {background:transparent;border:0;text-align:left;color:#bdc6da;padding:7px 11px;border-radius:0;border-left:2px solid transparent}
 QPushButton#nav:hover {background:#1b222b}
-QPushButton#nav:checked {background:#251f3c;border-left:2px solid #bca8ff;color:#d6c8ff}
-QPushButton#section {background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;color:#b0b5c7;padding:8px 15px}
+QPushButton#nav:checked {background:#282240;border-left:2px solid #c5afff;color:#e1d7ff;font-weight:600}
+QPushButton#section {font-weight:600;background:transparent;border:0;border-radius:0;border-bottom:2px solid transparent;color:#b0b5c7;padding:7px 13px}
 QPushButton#section:checked {color:#ded5ff;border-bottom:2px solid #a98aff;background:#211d30}
 QPushButton#section:hover {color:#fff;background:#241f34}
 QPushButton:focus,QComboBox:focus {border-color:#bda7ff}

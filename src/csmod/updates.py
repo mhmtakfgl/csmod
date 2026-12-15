@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-VERSION = "1.10.1"
+VERSION = "2.1.0"
 OFFICIAL = "mhmtakfgl/csmod"
 MAX_SIZE = 150 * 1024 * 1024
 

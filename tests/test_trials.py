@@ -30,6 +30,67 @@ class TrialTests(unittest.TestCase):
                 }
             )
 
+    def test_forecast(self):
+        p = {"cpu": True}
+        for r in self.rows:
+            r.update(
+                field="cpu", trial=trials.trial_id(p, "cpu", "demo"), scenario="demo"
+            )
+            if r["side"] == "B":
+                r["frames"]["fps"] = 315
+        with patch("csmod.trials.time.time", return_value=100):
+            self.assertIn("+5.0%", trials.forecast(self.rows, p))
+            self.assertNotIn("%", trials.forecast(self.rows[:-1], p))
+            self.assertNotIn("%", trials.forecast(self.rows, dict(p, other=True)))
+            self.rows[-1]["frames"]["fps"] = 295
+            self.assertNotIn("%", trials.forecast(self.rows, p))
+        self.assertNotIn("%", trials.forecast(self.rows, p))
+
+    def test_route_delta(self):
+        from csmod.reports import route_delta
+
+        r = {"ts": 100, "route": "WARP IST"}
+        a = {
+            "ts": 110,
+            "label": "Normal",
+            "route": "Normal",
+            "busy": False,
+            "rows": [[55, 1, 12], [55, 1, 12]],
+        }
+        b = dict(
+            a,
+            ts=135,
+            label="Doğrulama",
+            route=r["route"],
+            rows=[[47, 1, 12], [36, 1, 12]],
+        )
+        self.assertIn("Viyana 55 → 36 ms", route_delta(r, [b, a]))
+        self.assertFalse(route_delta(r, [dict(b, busy=True), a]))
+        self.assertFalse(route_delta(r, [dict(b, ts=300), a]))
+        self.assertFalse(route_delta(dict(r, network_run="x"), [b, a]))
+        self.assertIn(
+            "ICMP",
+            route_delta(dict(r, network_run="x"), [dict(b, run="x"), dict(a, run="x")]),
+        )
+
+    def test_verdict(self):
+        self.assertEqual(trials.verdict(self.rows)[0], "B")
+        self.assertIsNone(trials.verdict(self.rows[:4])[0])
+        self.rows[-1]["frames"]["p99"] = 7
+        self.assertIsNone(trials.verdict(self.rows)[0])
+
+    def test_timeline(self):
+        from csmod import benchmark
+
+        f = benchmark.frames([4] * 100 + [42] + [4] * 5000)
+        self.assertEqual(f["stalls"], 1)
+        self.assertLessEqual(len(f["timeline"]), 160)
+        self.assertEqual(max(v[2] for v in f["timeline"]), 42)
+        self.assertEqual(f["timeline"][-1][0], 20.442)
+        self.assertTrue(
+            all(i[0] < j[0] for i, j in zip(f["timeline"], f["timeline"][1:]))
+        )
+
     def test_series(self):
         pair = trials.series(self.rows[::-1], "t", "cpu")
         self.assertEqual(len(pair[0]), 6)

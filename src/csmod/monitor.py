@@ -88,6 +88,12 @@ class Monitor:
                 k: self.p[k]
                 for k in (
                     "priority",
+                    "fast_cores",
+                    "unpark",
+                    "usb_awake",
+                    "nv_max",
+                    "watch_apps",
+                    "close_apps",
                     "hardware",
                     "excluded",
                     "duration",

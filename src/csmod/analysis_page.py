@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from csmod import benchmark, reports, sharing, trials, updates, video
 from csmod import windows as win
+from csmod.charts import FramePlot
 from csmod.theme import MINT, Choice, button, label, layout
 
 
@@ -43,11 +44,19 @@ class Analysis:
             self.report_actions.append(w)
             actions.addWidget(w)
         actions.addStretch()
+        self.frame_plot = FramePlot()
+        self.box.addWidget(self.frame_plot)
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setMinimumHeight(180)
         self.box.addWidget(self.output, 3)
-        self.box.addWidget(label("İkinci ölçüm ve öneri", 16, MINT, 650))
+        row = layout()
+        row.addWidget(label("İkinci ölçüm ve öneri", 16, MINT, 650), 1)
+        self.use_advice = button("Öneriyi incele", self.apply_advice)
+        self.use_advice.hide()
+        self.report_actions.append(self.use_advice)
+        row.addWidget(self.use_advice)
+        self.box.addLayout(row)
         self.box.addWidget(self.second)
         self.delta = QPlainTextEdit()
         self.delta.setReadOnly(True)
@@ -153,12 +162,47 @@ class Analysis:
             },
         )
 
+    def update_benefit(self, p):
+        runs = getattr(self, "runs", [])
+        r = next(
+            (
+                r
+                for r in runs
+                if r["name"] == self.db.active
+                and "elapsed" in r
+                and r["result"] == "Tamamlandı"
+                and not r.get("trial")
+            ),
+            None,
+        )
+        lines = []
+        if r:
+            import time
+
+            fps = (r.get("frames") or {}).get("fps")
+            stamp = time.strftime("%d.%m %H.%M", time.localtime(r["ts"]))
+            lines.append(
+                f"Son oyun · {stamp} · {r['elapsed'] // 60} dk · Maç pingi ölçülmedi · "
+                + (f"Ölçülen {fps:.1f} FPS" if fps else "FPS ölçülmedi")
+            )
+            lines.append(
+                r["route_delta"]
+                if "route_delta" in r
+                else reports.route_delta(r, getattr(self, "data", []))
+            )
+            if not lines[-1]:
+                lines[-1] = "Rota testi · Karşılaştırılabilir iki rota yok."
+        lines.append(trials.forecast(runs, p))
+        self.benefit.setText("\n".join(lines))
+
     def refresh_runs(self):
         try:
             self.runs = reports.load(self.folder)
         except (ValueError, OSError) as exc:
             self.output.setPlainText(str(exc))
             return
+        if not self.loading:
+            self.update_benefit(self.values())
         for w in [self.first, self.second]:
             w.clear()
             w.addItems([reports.title(r) for r in self.runs])
@@ -167,8 +211,64 @@ class Analysis:
             self.second.setCurrentIndex(1)
         self.show_run()
 
+    def recommendation(self):
+        if not self.runs or self.first.currentIndex() < 0:
+            return None
+        selected = self.runs[self.first.currentIndex()]
+        field = selected.get("field")
+        if (
+            not selected.get("trial")
+            or field not in trials.OPTIONS
+            or not selected.get("scenario")
+        ):
+            return None
+        token = trials.trial_id(self.values(), field, selected["scenario"])
+        if token != selected["trial"]:
+            return None
+        rows, _ = trials.series(self.runs, token, field)
+        side, _ = trials.verdict(rows)
+        if not side:
+            return None
+        title, a, b = trials.OPTIONS[field]
+        chosen = a if side == "A" else b
+        if self.values()[field] == chosen:
+            return None
+        return field, chosen, title, side
+
+    def apply_advice(self):
+        rec = self.recommendation()
+        if not rec or self.job or self.running:
+            return
+        field, chosen, title, side = rec
+        target = (
+            ("CS2 için kapalı" if chosen else "CS2 için açık")
+            if field == "cpu"
+            else chosen
+        )
+        if (
+            QMessageBox.question(
+                self,
+                "Deney sonucunu uygula",
+                f"{self.db.active}  ·  {title}  ·  {target}\n\nÜç eşleştirmede de {side} daha dengeli. Yalnızca bu seçimi düzenleme ekranına aktarmak ister misiniz? Kaydet düğmesiyle kalıcı hale gelir.",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            == QMessageBox.Yes
+        ):
+            if field == "cpu":
+                self.controls[field].setChecked(chosen)
+            else:
+                self.controls[field].setCurrentText(chosen)
+            self.page(2)
+            self.tabs_by_page[2][0].click()
+            self.status.setText(
+                "Öneri uygulandı · profili kaydetmeden önce kontrol edin."
+            )
+
     def show_run(self, *_):
+        self.use_advice.setVisible(bool(self.recommendation()))
         if not self.runs:
+            self.frame_plot.hide()
             self.output.setPlainText(
                 "CSMod ile bir oyun oturumu başlatın veya CS2 konsolundaki FPS: Avg=…, P1=… satırını kopyalayıp VProf yapıştır’a basın. PresentMon CSV dosyaları da desteklenir."
             )
@@ -177,6 +277,7 @@ class Analysis:
             )
             return
         a, b = (self.runs[w.currentIndex()] for w in (self.first, self.second))
+        self.frame_plot.compare(a, b)
         self.output.setPlainText(reports.render(a))
         self.delta.setPlainText(
             reports.comparison(a, b) + "\n\n" + reports.advice(self.runs, a)

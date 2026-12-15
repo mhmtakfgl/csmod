@@ -6,6 +6,7 @@ from pathlib import Path
 import psutil
 import win32serviceutil as svc
 
+from csmod import system_options as system
 from csmod import windows as win
 from csmod.profiles import APPS, PAUSABLE, SERVICES, custom_allowed
 
@@ -72,6 +73,10 @@ def identity(key):
 
 
 def read(key):
+    if key == "GPU gücü":
+        return system.gpu_power()
+    if key.startswith(("parking@", "usb@")):
+        return system.power_option(key)
     if key.startswith("NVIDIA@"):
         return win.vibrance(token=key.split("@")[1])
     if key.startswith("Ekran@"):
@@ -98,12 +103,16 @@ def read(key):
 
 
 def write(key, value):
-    if key == "Güç planı":
+    if key == "GPU gücü":
+        system.gpu_power(value)
+    elif key.startswith(("parking@", "usb@")):
+        system.power_option(key, value)
+    elif key == "Güç planı":
         win.set_power(value)
         if win.power() != value:
             raise RuntimeError("Güç planı doğrulanamadı.")
         return
-    if key == "WARP":
+    elif key == "WARP":
         win.switch(value)
     elif key.startswith("NVIDIA@"):
         win.vibrance(value, key.split("@")[1])
@@ -147,11 +156,28 @@ def write(key, value):
 class Journal:
     def __init__(self, folder=ROOT):
         self.path = folder / "session.json"
+        self.audit = {}
+        self.owner = None
         self.entries = (
             json.loads(self.path.read_text(encoding="utf8"))
             if self.path.exists()
             else {}
         )
+
+    def summary(self):
+        return [
+            [
+                (
+                    "Özel uygulama"
+                    if key.startswith("Özel:")
+                    else key.split(":")[0] + " · " + key.split(":")[-1]
+                    if ":" in key
+                    else key.split("@")[0]
+                ),
+                *values,
+            ]
+            for key, values in self.audit.items()
+        ]
 
     def flush(self):
         if not self.entries:
@@ -167,8 +193,12 @@ class Journal:
     def set(self, key, value, restore=None, *, watch=None):
         old = read(key)
         if old == value and restore is None:
+            if key not in self.entries:
+                self.audit[key] = (old, value, old, "Zaten uygun")
             return
         item = self.entries.setdefault(key, {"before": old, "after": old})
+        if self.owner:
+            item["owner"] = self.owner
         if key.partition("@")[0] in ("NVIDIA", "Ekran") and item.setdefault(
             "monitor", identity(key)
         ) != identity(key):
@@ -184,6 +214,7 @@ class Journal:
         self.flush()
         if old != value:
             write(key, value)
+        self.audit[key] = (item["before"], value, None, "Uygulandı")
         item.pop("previous", None)
         self.flush()
 
@@ -191,6 +222,8 @@ class Journal:
         for key, item in reversed(list(self.entries.items())):
             if only is not None and key != only:
                 continue
+            result = "Doğrulandı"
+            final = None
             try:
                 if key == "WARP":
                     win.guard()
@@ -200,18 +233,30 @@ class Journal:
                 target = (
                     item.get("restore", item["before"]) if completed else item["before"]
                 )
+                final = old
                 if old != target:
                     if old in (item["after"], item.get("previous")):
                         write(key, target)
+                        final = read(key)
+                        if final != target:
+                            raise RuntimeError("Geri yükleme doğrulanamadı.")
                     elif key.startswith("Hizmet:") and old in (2, 3):
                         raise RuntimeError("Hizmet geçiş halinde.")
                     else:
+                        result = "Harici değişiklik korundu"
                         log(key + " · dışarıdan yapılan değişiklik korundu")
             except psutil.NoSuchProcess:
-                pass
+                result = "İşlem kapandı"
             except Exception as exc:  # noqa: BLE001 - keep restoring unrelated settings
+                self.audit[key] = (
+                    item.get("before"),
+                    item.get("after"),
+                    final,
+                    "Bekliyor",
+                )
                 log(f"{key} · geri yükleme bekliyor: {exc}")
                 continue
+            self.audit[key] = (item["before"], item["after"], final, result)
             del self.entries[key]
             self.flush()
         return not self.entries if only is None else only not in self.entries

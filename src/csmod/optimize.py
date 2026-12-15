@@ -34,7 +34,7 @@ OPTIONS = {
     ),
     "power": (
         "Güç planını yönet",
-        "Prizdeyken uygun bir performans planı seçer. Pilde mevcut planı korur.",
+        "Prizde güç planını ve seçili güç deneylerini uygular. Pilde mevcut planı korur.",
     ),
     "cpu": (
         "CS2 işlem önceliğini ayarla",
@@ -58,6 +58,13 @@ def signature(profile):
         "hz",
         "services",
         "pause",
+        "protect",
+        "close_apps",
+        "watch_apps",
+        "fast_cores",
+        "unpark",
+        "usb_awake",
+        "nv_max",
         "custom",
         "background",
         "display_id",
@@ -121,6 +128,8 @@ def configure(app, profile, edit=False):
         box.addWidget(check)
         note(tip)
     extra = []
+    if any(profile[k] for k in ("unpark", "usb_awake", "nv_max")):
+        extra.append("Deneysel güç ayarları")
     if profile["screen"]:
         extra.append(f"{profile['resolution']} · {profile['hz']} Hz")
     if profile["pause"]:
@@ -129,7 +138,9 @@ def configure(app, profile, edit=False):
         extra.append("Hizmetler · " + ", ".join(profile["services"]))
     if extra:
         note("İlgili seçenek açıldığında · " + " / ".join(extra))
-    remember = QCheckBox("Sonraki başlatmada bu onayı atla (ayarlar değişirse tekrar sor)")
+    remember = QCheckBox(
+        "Sonraki başlatmada bu onayı atla (ayarlar değişirse tekrar sor)"
+    )
     remember.setChecked(accepted or not path.exists())
     box.addWidget(remember)
     row = layout()
@@ -163,7 +174,7 @@ def prepare(profile, flags, log):
         if p["priority"] == "Değiştirme" and (psutil.cpu_count() or 1) >= 4:
             p["priority"] = "Normal üstü"
     else:
-        p.update(priority="Değiştirme", cpu=False, excluded=[])
+        p.update(priority="Değiştirme", cpu=False, excluded=[], fast_cores=False)
     if flags["background"]:
         try:
             running = {
@@ -173,14 +184,29 @@ def prepare(profile, flags, log):
         except (OSError, psutil.Error) as exc:
             running = set()
             log(f"Arka plan taraması atlandı · {exc}")
-        extra = [n for n in BACKGROUND if n.lower() in running and n not in p["pause"]]
+        extra = [
+            n
+            for n in BACKGROUND
+            if n.lower() in running
+            and n not in p["pause"] + p["close_apps"]
+            and n.lower() not in {x.lower() for x in p["protect"]}
+        ]
         p["background"] = list(dict.fromkeys([*p["background"], *extra]))
     else:
-        p.update(background=[], custom=[], pause=[], services=[])
+        p.update(
+            background=[],
+            custom=[],
+            pause=[],
+            services=[],
+            close_apps=[],
+            watch_apps=False,
+        )
     if not flags["color"]:
         p["color"] = False
     elif not p["color"]:
         p.update(color=True, game=75, follow_color=True, focus=True, fixed=False)
+    if not flags["power"]:
+        p.update(unpark=False, usb_awake=False, nv_max=False)
     if flags["power"]:
         try:
             battery = psutil.sensors_battery()
